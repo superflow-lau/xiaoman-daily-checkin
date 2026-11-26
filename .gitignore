@@ -1,0 +1,4 @@
+.memsearch/
+.chrome-profile/
+.DS_Store
+*.log
