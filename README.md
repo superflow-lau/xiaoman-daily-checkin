@@ -6,7 +6,7 @@
 
 一个为手机浏览器设计的轻量日常打卡应用。先审阅、修改计划，确认后每天打卡记录；连续达成触发阶段庆祝，积分可以兑换自己写下的心愿。数据只保存在本机，不注册、不上传。
 
-**公网地址：** 即将发布到 GitHub Pages（HTTPS）。
+**公网地址：** https://superflow-lau.github.io/xiaoman-daily-checkin/
 
 **本地预览：** `http://127.0.0.1:4321/`
 
@@ -95,6 +95,8 @@ python3 -m http.server 4321 --bind 0.0.0.0
 ```
 
 然后电脑打开 `http://127.0.0.1:4321/`。
+
+公网版：`https://superflow-lau.github.io/xiaoman-daily-checkin/`
 
 > 手机局域网预览时，把 `127.0.0.1` 换成电脑当前局域网 IP。
 
