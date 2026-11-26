@@ -8,7 +8,19 @@
 
 **公网地址：** https://superflow-lau.github.io/xiaoman-daily-checkin/
 
+**源码仓库：** https://github.com/superflow-lau/xiaoman-daily-checkin
+
 **本地预览：** `http://127.0.0.1:4321/`
+
+---
+
+## 关于登录与数据
+
+当前公网版是「打开即用」，没有账号系统：
+
+- 同一部手机、同一个浏览器再次打开，记录还在。
+- 换手机、换浏览器、清理浏览器缓存后，记录**不会自动同步**。
+- 需要真正的账号登录、多设备同步和云端备份，下一步可接入 Supabase Auth + Postgres。
 
 ---
 
