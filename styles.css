@@ -565,6 +565,30 @@ h1, h2, h3, p { margin-top: 0; }
   white-space: nowrap;
 }
 
+.reminder-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.reminder-row__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--forest);
+  background: var(--sage-light);
+}
+
+.reminder-row__body { min-width: 0; }
+.reminder-row__title { display: block; color: var(--ink); font-size: 13.5px; font-weight: 570; line-height: 1.4; }
+.reminder-row__detail { display: block; margin-top: 3px; color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
@@ -1127,7 +1151,7 @@ h1, h2, h3, p { margin-top: 0; }
 
 .proposal-goal {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 30px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   padding: 11px 0;
@@ -1148,7 +1172,6 @@ h1, h2, h3, p { margin-top: 0; }
 
 .proposal-goal__title { font-size: 12px; font-weight: 600; line-height: 1.4; }
 .proposal-goal__detail { margin-top: 2px; color: var(--muted); font-size: 9.5px; line-height: 1.45; }
-.proposal-goal__pts { color: var(--amber); font-size: 9px; font-weight: 650; }
 
 .reward-line {
   display: flex;
@@ -1238,6 +1261,47 @@ h1, h2, h3, p { margin-top: 0; }
 }
 
 /* ---------- History ---------- */
+.calendar-today {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 14px;
+  padding: 12px 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 17px;
+  background: rgba(255, 253, 247, 0.62);
+}
+
+.calendar-today.is-done {
+  border-color: rgba(40, 83, 69, 0.14);
+  background: var(--sage-light);
+}
+
+.calendar-today__icon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: #f8f2e4;
+  background: var(--forest);
+}
+
+.calendar-today__body { flex: 1; min-width: 0; }
+.calendar-today__body b { display: block; font-size: 11.5px; font-weight: 650; }
+.calendar-today__body span { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; line-height: 1.45; }
+
+.calendar-today__badge {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border-radius: 999px;
+  color: var(--forest);
+  background: rgba(255, 253, 247, 0.75);
+  font-size: 9px;
+  font-weight: 650;
+}
+
 .monthbar {
   display: flex;
   align-items: center;
@@ -1303,6 +1367,17 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .cal-day.is-full.has-note::after { background: #f3d9a4; }
 
+.cal-check {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  color: #f3d9a4;
+  font-family: var(--sans);
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .calendar-legend {
   display: flex;
   align-items: center;
@@ -1317,6 +1392,7 @@ h1, h2, h3, p { margin-top: 0; }
 .legend { display: inline-flex; align-items: center; gap: 4px; }
 .legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--forest); }
 .legend.partial i { background: var(--amber-soft); box-shadow: inset 0 0 0 1px var(--amber); }
+.legend.today i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--coral); }
 .legend.note i { width: 3px; height: 3px; background: var(--coral); }
 
 .month-stats {
@@ -1577,7 +1653,7 @@ h1, h2, h3, p { margin-top: 0; }
 .rule-list { padding: 2px 15px; }
 .rule-row {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
   gap: 11px;
   padding: 13px 0;
@@ -1587,7 +1663,6 @@ h1, h2, h3, p { margin-top: 0; }
 .rule-row__icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; color: var(--forest); background: var(--sage-light); }
 .rule-row__title { font-size: 11.5px; font-weight: 650; line-height: 1.4; }
 .rule-row__desc { margin-top: 2px; color: var(--muted); font-size: 9px; line-height: 1.45; }
-.rule-row__pts { color: var(--amber); font-size: 9px; font-weight: 650; }
 
 .timeline { position: relative; padding: 3px 4px 3px 0; }
 .timeline::before {

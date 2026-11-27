@@ -6,7 +6,7 @@
 
   const STORAGE_KEY = 'xiaoman.state.v1';
   const DAY_MS = 86400000;
-  const DAILY_BONUS = 10;
+  const DAILY_POINTS = 25;
   const DEFAULT_GOAL_POINTS = 5;
   const MAX_NOTE = 240;
 
@@ -239,7 +239,7 @@
     for (let i = 0; i < 4; i += 1) {
       const key = addDays(start, i);
       const results = Object.fromEntries(snapshot.map(g => [g.id, true]));
-      const dailyPoints = sum(snapshot, g => g.points) + DAILY_BONUS;
+      const dailyPoints = DAILY_POINTS;
       let bonus = 0;
       if (i === 0) {
         bonus = 10;
@@ -279,7 +279,7 @@
     state.ledger.push({
       id: uid('redeem'), date: addDays(today, -1), sourceDate: addDays(today, -1), type: 'redeem', delta: -30, label: '兑换 · 完整看一部电影', createdAt: new Date().toISOString()
     });
-    state.drafts[today] = { checked: { 'no-fried': true }, mood: 'light', note: '', photo: '' };
+    state.drafts[today] = { checked: {}, mood: 'light', note: '', photo: '' };
     return state;
   }
 
@@ -450,13 +450,8 @@
     return Object.values(state.entries).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
   }
 
-  function possibleDailyPoints(goals = plan().goals) {
-    return sum(goals, g => Number(g.points) || DEFAULT_GOAL_POINTS) + DAILY_BONUS;
-  }
-
-  function dailyPointsFor(goals, results) {
-    const done = goals.filter(g => results[g.id]);
-    return sum(done, g => Number(g.points) || DEFAULT_GOAL_POINTS) + (done.length === goals.length ? DAILY_BONUS : 0);
+  function possibleDailyPoints() {
+    return DAILY_POINTS;
   }
 
   function currentMoodLabel(entryOrMood) {
@@ -504,37 +499,32 @@
       </div>`).join('');
   }
 
-  function ring(percent, done, total) {
+  function ring(checked) {
     const radius = 42;
     const circumference = 2 * Math.PI * radius;
-    const offset = circumference * (1 - clamp(percent, 0, 1));
+    const offset = circumference * (checked ? 0 : 1);
     return `
-      <div class="hero__ring" aria-label="今日完成 ${done} / ${total}">
+      <div class="hero__ring${checked ? ' is-checked' : ''}" aria-label="${checked ? '今天已经打卡' : '今天还没有打卡'}">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle class="ring-track" cx="50" cy="50" r="${radius}"></circle>
           <circle class="ring-value" cx="50" cy="50" r="${radius}" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
         </svg>
         <div class="hero__ring-inner">
-          <span class="hero__ring-number">${done}<small style="font-size:12px;color:rgba(248,242,228,.45)">/${total}</small></span>
-          <span class="hero__ring-label">今日完成</span>
+          <span class="hero__ring-number">${checked ? '1' : '0'}<small style="font-size:12px;color:rgba(248,242,228,.45)">/1</small></span>
+          <span class="hero__ring-label">${checked ? '今日已打卡' : '一次打卡'}</span>
         </div>
       </div>`;
   }
 
-  function goalRow(goal, done, locked) {
-    const tag = locked ? 'div' : 'button';
-    const attrs = locked
-      ? 'class="goal' + (done ? ' is-done' : '') + '"'
-      : `type="button" class="goal${done ? ' is-done' : ''}" data-action="toggle-goal" data-goal-id="${esc(goal.id)}" aria-pressed="${done}"`;
+  function reminderRow(goal) {
     return `
-      <${tag} ${attrs}>
-        <span class="goal__check">${icon('check', 14, 2.2)}</span>
-        <span class="goal__body">
-          <span class="goal__title">${esc(goal.title)}</span>
-          ${goal.detail ? `<span class="goal__detail">${esc(goal.detail)}</span>` : ''}
+      <div class="reminder-row">
+        <span class="reminder-row__icon">${icon(goal.icon || 'leaf', 15)}</span>
+        <span class="reminder-row__body">
+          <span class="reminder-row__title">${esc(goal.title)}</span>
+          ${goal.detail ? `<span class="reminder-row__detail">${esc(goal.detail)}</span>` : ''}
         </span>
-        <span class="goal__points">+${Number(goal.points) || DEFAULT_GOAL_POINTS}</span>
-      </${tag}>`;
+      </div>`;
   }
 
   function moodButtons(selected) {
@@ -599,14 +589,12 @@
 
     const entry = state.entries[date];
     const goals = entry ? entry.snapshot : plan().goals;
-    const results = entry ? entry.results : getDraft(date).checked;
-    const doneCount = goals.filter(g => results[g.id]).length;
-    const allDone = doneCount === goals.length;
+    const checked = Boolean(entry);
     const streak = computeStreak(date);
     const next = nextMilestone(streak);
-    const titleMap = entry && entry.completed
+    const titleMap = checked
       ? '今天，<em>刚刚好</em>。'
-      : doneCount > 0
+      : streak > 0
         ? '今天，<em>继续就好</em>。'
         : info.dayNo === 1
           ? '从今天起，<em>慢慢来</em>。'
@@ -641,7 +629,7 @@
               <h2 class="hero__title">${heroLines[0]}<br>${heroLines[1]}</h2>
               <p class="hero__sub">${esc(plan().tagline)}</p>
             </div>
-            ${ring(doneCount / Math.max(1, goals.length), doneCount, goals.length)}
+            ${ring(checked)}
           </div>
           <div class="hero__streak">
             ${icon('flame', 14)}
@@ -651,10 +639,10 @@
 
         <div class="check-card">
           <div class="check-card__head">
-            <h3 class="check-card__title">${goals.length === 3 ? '今天的三件小事' : `今天的 ${goals.length} 件小事`}</h3>
-            <span class="check-card__hint">${entry ? `今日已入账 +${earned}` : `全部完成 +${possible}`}</span>
+            <h3 class="check-card__title">今天要做到</h3>
+            <span class="check-card__hint">${entry ? `已打卡 +${earned}` : `一次打卡 +${possible}`}</span>
           </div>
-          ${goals.map(g => goalRow(g, Boolean(results[g.id]), Boolean(entry))).join('')}
+          ${goals.map(reminderRow).join('')}
         </div>
 
         ${entry ? `
@@ -666,9 +654,9 @@
             </span>
             <button type="button" data-action="undo-checkin">修改</button>
           </div>` : `
-          <button type="button" class="btn ${allDone ? 'btn--coral' : 'btn--primary'} checkin-btn" data-action="checkin">
-            <span class="btn__spark">${icon(allDone ? 'spark' : 'check', 13, 2)}</span>
-            ${allDone ? `完成今日打卡 · +${possible} 积分` : `记录今天 · 已完成 ${doneCount}/${goals.length}`}
+          <button type="button" class="btn btn--coral checkin-btn" data-action="checkin">
+            <span class="btn__spark">${icon('check', 13, 2)}</span>
+            完成今日打卡 · +${possible} 积分
           </button>`}
 
         <div class="streak-strip">
@@ -702,9 +690,9 @@
           <h1 class="ended-hero__title">${full >= info.duration ? `${info.duration} 天，<br>走完了。` : '这一期，<br>先走到这里。'}</h1>
           <p class="ended-hero__sub">${full >= info.duration
             ? '不是结束，是你已经拥有了新的节奏。给自己一个真实的奖励吧。'
-            : `完成了 ${full} 次全勤。没走完也没关系，愿意回来的人，随时可以再开始。`}</p>
+            : `完成了 ${full} 次打卡。没走完也没关系，愿意回来的人，随时可以再开始。`}</p>
           <div class="ended-stats">
-            <div class="ended-stat"><b>${full}</b><span>全勤天数</span></div>
+            <div class="ended-stat"><b>${full}</b><span>打卡天数</span></div>
             <div class="ended-stat"><b>${best}</b><span>最长连续</span></div>
             <div class="ended-stat"><b>${points}</b><span>累计积分</span></div>
           </div>
@@ -714,7 +702,7 @@
           <p class="footer-note">沿用这份计划，从今天重新开始；历史记录和积分都会保留。</p>
         </div>
         <div class="section">
-          ${sectionHead('这一期的记录', '<a class="section-head__link" href="#history">全部记录 →</a>')}
+          ${sectionHead('这一期的记录', '<a class="section-head__link" href="#history">打开日历 →</a>')}
           <div class="entries">
             ${recentEntries(4).map(entryCard).join('') || emptyEntries()}
           </div>
@@ -722,18 +710,17 @@
       </section>`;
   }
 
-  /* ---------- History ---------- */
+  /* ---------- Calendar ---------- */
   function entryCard(entry) {
     const d = parseKey(entry.date);
     const mood = moodOf(entry.mood);
-    const done = Object.values(entry.results || {}).filter(Boolean).length;
     return `
       <button type="button" class="entry-card" data-action="open-day" data-date="${entry.date}">
         <span class="entry-card__date"><b>${d.getDate()}</b><span>${d.getMonth() + 1} 月</span></span>
         <span class="entry-card__body">
-          <span class="entry-card__title">${entry.completed ? '全部完成' : `${done} / ${(entry.snapshot || []).length} 项完成`} ${mood ? `<span class="entry-card__mood">${mood.emoji} ${mood.label}</span>` : ''}</span>
+          <span class="entry-card__title">${entry.completed ? '已打卡' : '当天记录'} ${mood ? `<span class="entry-card__mood">${mood.emoji} ${mood.label}</span>` : ''}</span>
           <span class="entry-card__text">${esc(entry.note || '这天没有留下文字。')}</span>
-          <span class="entry-card__meta">${done} 件事 <i></i> ${weekdayCN(entry.date)} ${entry.photo ? '<i></i> 有照片' : ''}</span>
+          <span class="entry-card__meta">${weekdayCN(entry.date)} <i></i> ${entry.completed ? '完成一次打卡' : '部分记录'}${entry.photo ? '<i></i> 有照片' : ''}</span>
         </span>
         <span class="entry-card__points">+${entry.pointsEarned || 0}</span>
       </button>`;
@@ -743,8 +730,9 @@
     return `
       <div class="empty">
         <div class="empty__art">${icon('calendar', 27)}</div>
-        <h3 class="empty__title">还没有留下记录</h3>
-        <p class="empty__text">从今天开始，写下第一笔。<br>哪怕只完成了一件小事，也值得被记住。</p>
+        <h3 class="empty__title">这个月还没有打卡</h3>
+        <p class="empty__text">点一下今天，留下第一个格子。<br>一天一次，就算数。</p>
+        <button type="button" class="btn btn--primary btn--small" style="margin-top:14px" data-action="go" data-screen="today">去今天打卡</button>
       </div>`;
   }
 
@@ -759,6 +747,8 @@
     const fullCount = monthEntries.filter(e => e.completed).length;
     const points = sum(monthEntries, e => e.pointsEarned || 0);
     const planInfo = getPlanDayInfo();
+    const todayEntry = state.entries[today];
+    const streak = computeStreak();
     const cells = [];
 
     for (let i = 0; i < offset; i += 1) cells.push('<span class="cal-day is-outside" aria-hidden="true"></span>');
@@ -777,9 +767,10 @@
         else if (inPlan && !isToday) classes.push('is-missed');
       }
       if (isToday) classes.push('is-today');
-      const label = `${month + 1}月${day}日${entry ? (entry.completed ? '，全部完成' : '，部分完成') : ''}`;
+      const label = `${month + 1}月${day}日${entry ? (entry.completed ? '，已打卡' : '，部分记录') : ''}`;
+      const inner = `${day}${entry?.completed ? '<span class="cal-check" aria-hidden="true">✓</span>' : ''}`;
       cells.push(entry
-        ? `<button type="button" class="${classes.join(' ')}" data-action="open-day" data-date="${key}" aria-label="${label}">${day}</button>`
+        ? `<button type="button" class="${classes.join(' ')}" data-action="open-day" data-date="${key}" aria-label="${label}">${inner}</button>`
         : isToday
           ? `<button type="button" class="${classes.join(' ')}" data-action="go" data-screen="today" aria-label="今天，去打卡">${day}</button>`
           : `<span class="${classes.join(' ')}" aria-label="${label}">${day}</span>`);
@@ -789,7 +780,19 @@
     return `
       <section class="screen">
         ${topbar()}
-        ${pageHead('RECORDS · 记录', '每一天，<br>都算数。')}
+        ${pageHead('CALENDAR · 日历', '打卡日历', '每一次打卡，都在这里留下一个格子。')}
+
+        <div class="calendar-today${todayEntry ? ' is-done' : ''}">
+          <span class="calendar-today__icon">${icon(todayEntry ? 'check' : 'calendar', 17, 2)}</span>
+          <div class="calendar-today__body">
+            <b>今天 · ${dateCN(today)} ${weekdayCN(today)}</b>
+            <span>${todayEntry ? '已经打过卡，今天也算数。' : '还没有打卡，今天也可以很简单。'}</span>
+          </div>
+          ${todayEntry
+            ? '<span class="calendar-today__badge">已打卡</span>'
+            : '<button type="button" class="btn btn--coral btn--small" data-action="checkin">去打卡</button>'}
+        </div>
+
         <div class="monthbar">
           <div class="monthbar__now">
             <span class="monthbar__month">${month + 1} 月</span>
@@ -808,20 +811,20 @@
           </div>
           <div class="calendar-grid">${cells.join('')}</div>
           <div class="calendar-legend">
-            <span class="legend">全部完成</span>
-            <span class="legend partial">部分完成</span>
+            <span class="legend">已打卡</span>
+            <span class="legend today">今天</span>
             <span class="legend note">有记录</span>
           </div>
         </div>
 
         <div class="month-stats">
-          <div class="stat"><span class="stat__num">${monthEntries.length}<small>天</small></span><span class="stat__label">留下记录</span></div>
-          <div class="stat"><span class="stat__num">${fullCount}<small>次</small></span><span class="stat__label">全部完成</span></div>
-          <div class="stat"><span class="stat__num">${points}<small>分</small></span><span class="stat__label">获得积分</span></div>
+          <div class="stat"><span class="stat__num">${fullCount}<small>天</small></span><span class="stat__label">本月打卡</span></div>
+          <div class="stat"><span class="stat__num">${streak}<small>天</small></span><span class="stat__label">当前连续</span></div>
+          <div class="stat"><span class="stat__num">${points}<small>分</small></span><span class="stat__label">本月积分</span></div>
         </div>
 
         <div class="section">
-          ${sectionHead('这个月的记录', `<span class="section-head__link">${monthEntries.length} 条</span>`)}
+          ${sectionHead('这个月的打卡', `<span class="section-head__link">${fullCount} 次</span>`)}
           <div class="entries">
             ${monthEntries.map(entryCard).join('') || emptyEntries()}
           </div>
@@ -925,7 +928,7 @@
           <h2 class="plan-hero__title">${esc(plan().title)}</h2>
           <p class="plan-hero__tagline">${esc(plan().tagline)}</p>
           <div class="plan-hero__nums">
-            <div class="plan-num"><b>${full}<small style="font-size:11px;color:var(--muted)"> / ${info.duration}</small></b><span>全勤打卡</span></div>
+            <div class="plan-num"><b>${full}<small style="font-size:11px;color:var(--muted)"> / ${info.duration}</small></b><span>已打卡</span></div>
             <div class="plan-num"><b>${streak}<small style="font-size:11px;color:var(--muted)"> 天</small></b><span>当前连续</span></div>
             <div class="plan-num"><b>${totalEarned()}<small style="font-size:11px;color:var(--muted)"> 分</small></b><span>累计积分</span></div>
           </div>
@@ -934,13 +937,12 @@
         </section>
 
         <div class="section">
-          ${sectionHead(plan().goals.length === 3 ? '每天的三件事' : `每天的 ${plan().goals.length} 件事`, `<span class="section-head__link">每件 +5 分</span>`)}
+          ${sectionHead('每天的提醒', `<span class="section-head__link">一次打卡 +25 分</span>`)}
           <div class="soft-card rule-list">
             ${plan().goals.map(g => `
               <div class="rule-row">
                 <span class="rule-row__icon">${icon(g.icon || 'leaf', 16)}</span>
                 <div><div class="rule-row__title">${esc(g.title)}</div>${g.detail ? `<div class="rule-row__desc">${esc(g.detail)}</div>` : ''}</div>
-                <span class="rule-row__pts">+${Number(g.points) || DEFAULT_GOAL_POINTS}</span>
               </div>`).join('')}
           </div>
         </div>
@@ -967,7 +969,7 @@
         <div class="section">
           ${sectionHead('积分怎么来')}
           <div class="soft-card info-card">
-            <div class="info-row">${icon('check', 14)}<span>完成每个小目标 <b>+5 分</b>；一天全部完成，再得 <b>+10 分</b>。</span></div>
+            <div class="info-row">${icon('check', 14)}<span>每天打卡一次 <b>+25 分</b>，不再逐项勾选。</span></div>
             <div class="info-row">${icon('spark', 14)}<span>连续第 ${activeMilestones().map(m => m.day).join(' / ')} 天，会收到阶段庆祝和额外积分。</span></div>
             <div class="info-row">${icon('gift', 14)}<span>积分可以兑换心愿，兑换不会影响打卡记录。</span></div>
           </div>
@@ -983,7 +985,7 @@
           <div class="health-card__title">${icon('shield', 13)} 温和提醒</div>
           <p>这是一份日常饮食记录计划，不替代营养或医疗建议。不要长期低于基础代谢，也不要因为一次破例而惩罚自己。如有慢性病、孕期或进食障碍史，请先咨询专业人士。</p>
         </div>
-        <p class="footer-note">计划与记录只保存在这台设备的浏览器里。<br>清除浏览器数据会一并清空，请偶尔回来看望它们。 · 小满 v1.0</p>
+        <p class="footer-note">计划与记录只保存在这台设备的浏览器里。<br>清除浏览器数据会一并清空，请偶尔回来看望它们。 · 小满 v1.1</p>
       </section>`;
   }
 
@@ -1002,7 +1004,7 @@
 
         <p class="onboarding__kicker">HELLO, DAY ONE</p>
         <h1 class="onboarding__title">先照顾好，<br><em>今天的自己</em>。</h1>
-        <p class="onboarding__intro">根据你想调整的饮食习惯，我拟了一份 ${p.duration} 天计划。不需要饿肚子，也不追求完美，只把注意力放回每一餐。</p>
+        <p class="onboarding__intro">根据你想调整的饮食习惯，我拟了一份 ${p.duration} 天计划。每天只需打一次卡，不逐项考核；把注意力放回每一餐就好。</p>
 
         <article class="proposal">
           <header class="proposal__head">
@@ -1019,7 +1021,6 @@
                   <div class="proposal-goal__title">${esc(g.title)}</div>
                   <div class="proposal-goal__detail">${esc(g.detail || '')}</div>
                 </div>
-                <span class="proposal-goal__pts">+${Number(g.points) || 5}</span>
               </div>`).join('')}
             <div class="proposal__label" style="margin-top:12px"><span>阶段奖励</span><b>连续达成</b></div>
             <div class="reward-line">${rewardLine()}</div>
@@ -1030,7 +1031,7 @@
           <div class="feature">
             <span class="feature__icon">${icon('check', 15, 2)}</span>
             <span class="feature__title">每天打卡</span>
-            <span class="feature__sub">三件小事，随手记录</span>
+            <span class="feature__sub">点一次，就算完成</span>
           </div>
           <div class="feature">
             <span class="feature__icon">${icon('flame', 15)}</span>
@@ -1063,7 +1064,7 @@
   function renderTabbar() {
     const tabs = [
       { id: 'today', label: '今日', icon: 'home' },
-      { id: 'history', label: '记录', icon: 'calendar' },
+      { id: 'history', label: '日历', icon: 'calendar' },
       { id: 'rewards', label: '奖励', icon: 'gift' },
       { id: 'plan', label: '计划', icon: 'list' }
     ];
@@ -1166,23 +1167,6 @@
       </div>`;
   }
 
-  function openPartialSheet() {
-    const date = todayKey();
-    const draft = getDraft(date);
-    const done = plan().goals.filter(g => draft.checked[g.id]).length;
-    const missing = plan().goals.length - done;
-    openSheet(`
-      <div class="confirm-center">
-        <div class="confirm-illustration">${icon('leaf', 25)}</div>
-        <h2 class="sheet__title">还有 ${missing} 件小事</h2>
-        <p class="sheet__sub" style="margin:7px auto 0">现在记录也可以。只是要完成全部 ${plan().goals.length} 件事，才能拿到全勤的 ${DAILY_BONUS} 分，并计入连续打卡。</p>
-      </div>
-      <div class="sheet__actions">
-        <button type="button" class="btn btn--ghost" data-close>继续完成</button>
-        <button type="button" class="btn btn--primary" data-action="confirm-checkin">仍然记录</button>
-      </div>`);
-  }
-
   function openUndoSheet() {
     openSheet(`
       <div class="confirm-center">
@@ -1200,13 +1184,12 @@
     const entry = state.entries[date];
     if (!entry) return;
     const goals = entry.snapshot || [];
-    const done = goals.filter(g => entry.results[g.id]).length;
     const mood = moodOf(entry.mood);
     openSheet(`
       <div class="sheet__head" style="margin-bottom:12px">
         <div>
           <div class="day-detail__date">${dateFullCN(date)} · ${weekdayCN(date)}</div>
-          <h2 class="day-detail__title">${entry.completed ? '全部完成' : `${done} / ${goals.length} 项完成`}</h2>
+          <h2 class="day-detail__title">${entry.completed ? '已打卡' : '当天记录'}</h2>
           ${mood ? `<span class="day-detail__mood">${mood.emoji} ${mood.label}</span>` : ''}
         </div>
         <button type="button" class="icon-btn" data-close aria-label="关闭">${icon('close', 16)}</button>
@@ -1221,7 +1204,7 @@
       ${entry.photo ? `<div class="day-detail__photo"><img src="${entry.photo}" alt="${dateCN(date)}的照片"></div>` : ''}
       <div class="day-detail__note${entry.note ? '' : ' is-empty'}">${entry.note ? esc(entry.note) : '这天没有留下文字。'}</div>
       <div class="day-detail__foot">
-        <span>${entry.completed ? '连续打卡的一天' : '仍然值得记住的一天'}</span>
+        <span>${entry.completed ? '这一天完成了打卡' : '仍然值得记住的一天'}</span>
         <b>+${entry.pointsEarned || 0} 积分</b>
       </div>
       <div class="sheet__actions" style="margin-top:14px">
@@ -1287,7 +1270,7 @@
         </div>
         ${planEditor.goals.length < 5 ? `<button type="button" class="add-rule" data-action="add-rule">${icon('plus', 13)} 再加一条小事</button>` : ''}
       </div>
-      <p class="form-help">每件小事完成得 5 分；全部完成再得 10 分。已打卡的过去不会被改写。</p>
+      <p class="form-help">每天打卡一次得 25 分，连续阶段还有额外奖励。已打卡的过去不会被改写。</p>
       <div class="sheet__actions">
         <button type="button" class="btn btn--ghost" data-close>取消</button>
         <button type="button" class="btn btn--primary" data-action="save-plan">保存修改</button>
@@ -1354,7 +1337,7 @@
           <input class="input" id="rewardCost" type="number" min="10" max="999" step="10" inputmode="numeric" data-reward-field="cost" value="${rewardDraft.cost}">
           <span>积分</span>
         </div>
-        <p class="form-help">每天全部完成约得 25 分，连续阶段还有额外奖励。</p>
+        <p class="form-help">每天打卡一次约得 25 分，连续阶段还有额外奖励。</p>
       </div>
       <div class="form-field">
         <span class="form-label">给它一个图标</span>
@@ -1445,10 +1428,8 @@
     if (state.entries[date]) { toast('今天已经打过卡了。'); return; }
     const goals = makeEntrySnapshot(plan().goals);
     const draft = getDraft(date);
-    const results = Object.fromEntries(goals.map(g => [g.id, Boolean(draft.checked[g.id])]));
-    const done = goals.filter(g => results[g.id]).length;
-    const completed = done === goals.length;
-    const dailyPoints = dailyPointsFor(goals, results);
+    const results = Object.fromEntries(goals.map(g => [g.id, true]));
+    const dailyPoints = possibleDailyPoints(goals);
     const info = getPlanDayInfo(date);
     let bonus = 0;
     let milestone = null;
@@ -1457,7 +1438,7 @@
       date,
       snapshot: goals,
       results,
-      completed,
+      completed: true,
       mood: draft.mood || '',
       note: String(draft.note || '').slice(0, MAX_NOTE),
       photo: draft.photo || '',
@@ -1468,31 +1449,27 @@
       checkedAt: new Date().toISOString()
     };
 
-    if (completed) {
-      const streakAfter = computeStreakWith(entry);
-      const candidate = activeMilestones().find(m => m.day === streakAfter && !isMilestoneDone(m.day));
-      if (candidate) {
-        milestone = candidate;
-        bonus = Number(candidate.bonus) || 0;
-        plan().celebrated.push({ day: candidate.day, date });
-      }
+    const streakAfter = computeStreakWith(entry);
+    const candidate = activeMilestones().find(m => m.day === streakAfter && !isMilestoneDone(m.day));
+    if (candidate) {
+      milestone = candidate;
+      bonus = Number(candidate.bonus) || 0;
+      plan().celebrated.push({ day: candidate.day, date });
     }
 
     entry.bonusPoints = bonus;
     entry.pointsEarned = dailyPoints + bonus;
     state.entries[date] = entry;
 
-    if (dailyPoints > 0) {
-      state.ledger.push({
-        id: uid('daily'),
-        date,
-        sourceDate: date,
-        type: 'daily',
-        delta: dailyPoints,
-        label: `完成第 ${info.dayNo} 天打卡`,
-        createdAt: new Date().toISOString()
-      });
-    }
+    state.ledger.push({
+      id: uid('daily'),
+      date,
+      sourceDate: date,
+      type: 'daily',
+      delta: dailyPoints,
+      label: `完成第 ${info.dayNo} 天打卡`,
+      createdAt: new Date().toISOString()
+    });
     if (bonus > 0) {
       state.ledger.push({
         id: uid('milestone'),
@@ -1506,14 +1483,13 @@
     }
 
     delete state.drafts[date];
+    if (state.ui.screen === 'history') {
+      state.ui.calYear = new Date().getFullYear();
+      state.ui.calMonth = new Date().getMonth();
+    }
     saveState();
     render();
-
-    if (completed) {
-      setTimeout(() => showCelebration({ entry, milestone, streak: computeStreak(), info }), 140);
-    } else {
-      toast(`已记录今天 · 完成 ${done}/${goals.length} 项，得到 ${dailyPoints} 积分。`, 3000);
-    }
+    setTimeout(() => showCelebration({ entry, milestone, streak: computeStreak(), info }), 140);
   }
 
   function computeStreakWith(entry) {
@@ -1541,7 +1517,7 @@
     state.ledger = state.ledger.filter(t => !(t.sourceDate === date && t.delta > 0));
     plan().celebrated = plan().celebrated.filter(c => c.date !== date);
     state.drafts[date] = {
-      checked: { ...entry.results },
+      checked: {},
       mood: entry.mood || '',
       note: entry.note || '',
       photo: entry.photo || ''
@@ -1559,13 +1535,13 @@
     const day = String(info.dayNo).padStart(2, '0');
     const copy = milestone
       ? ({
-        1: ['第一步，<br>已经发生。', '不用等到完美才开始。今天的小事，你都做到了。'],
+        1: ['第一步，<br>已经发生。', '不用等到完美才开始。今天这一次打卡，就是很好的开始。'],
         3: ['节奏，<br>找到了。', '连续三天。身体开始记住这种轻盈的感觉，继续按自己的速度来。'],
         7: ['一周，<br>有迹可循。', '七天不是奇迹，是你每天认真选择的结果。'],
         14: ['十四天，<br>小满达成。', '这一期走完了。不是结束，是你已经拥有了新的节奏。'],
         21: ['三周，<br>成了习惯。', '二十一天。它不再需要被坚持，已经慢慢长进日常里。']
       }[milestone.day] || ['今天，<br>刚刚好。', '把今天认真过完，就已经很了不起。'])
-      : ['今天，<br>刚刚好。', '三件小事都完成了。给今天一个轻轻的句号。'];
+      : ['今天，<br>刚刚好。', '今天已经打卡。给今天一个轻轻的句号。'];
 
     celebrationRoot.innerHTML = `
       <div class="celebration" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
@@ -1685,26 +1661,7 @@
           go(actionEl.dataset.screen);
           break;
         }
-        case 'toggle-goal': {
-          if (isDraft()) return;
-          const date = todayKey();
-          if (state.entries[date]) return;
-          const id = actionEl.dataset.goalId;
-          const draft = getDraft(date);
-          draft.checked[id] = !draft.checked[id];
-          saveSoon();
-          render();
-          break;
-        }
-        case 'checkin': {
-          const draft = getDraft();
-          const allDone = plan().goals.every(g => draft.checked[g.id]);
-          if (!allDone) openPartialSheet();
-          else doCheckIn();
-          break;
-        }
-        case 'confirm-checkin':
-          closeSheet();
+        case 'checkin':
           doCheckIn();
           break;
         case 'undo-checkin':
