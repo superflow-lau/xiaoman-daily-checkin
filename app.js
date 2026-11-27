@@ -26,6 +26,64 @@
     '七分饱，是胃的舒服，也是心的余地。'
   ];
 
+  const PLAN_TEMPLATES = {
+    diet: {
+      theme: '饮食',
+      title: '轻盈饮食计划',
+      tagline: '不追求完美，只完成今天',
+      icon: 'bowl',
+      goals: [
+        { icon: 'oil', title: '不吃油炸', detail: '炸鸡、薯条、油条都先放一放' },
+        { icon: 'bowl', title: '每餐不超过 600 千卡', detail: '吃到七分饱，慢一点也没关系', limit: 600 },
+        { icon: 'moon', title: '睡前 3 小时不进食', detail: '给肠胃留一点休息时间' }
+      ]
+    },
+    sleep: {
+      theme: '睡眠',
+      title: '早睡早起计划',
+      tagline: '把夜晚还给自己',
+      icon: 'moon',
+      goals: [
+        { icon: 'clock', title: '23:00 前上床', detail: '把手机放到伸手够不到的地方' },
+        { icon: 'moon', title: '睡前 1 小时不看手机', detail: '换成书、音乐或者发呆' },
+        { icon: 'sun', title: '睡够 7 小时', detail: '不追求早起，先睡饱' }
+      ]
+    },
+    read: {
+      theme: '阅读',
+      title: '每日阅读计划',
+      tagline: '每天读一点，世界就宽一点',
+      icon: 'book',
+      goals: [
+        { icon: 'book', title: '阅读 30 分钟', detail: '纸质书或电子书都算' },
+        { icon: 'edit', title: '记下一句喜欢的话', detail: '不必写长，留住触动就好' },
+        { icon: 'moon', title: '睡前不刷短视频', detail: '把注意力留给完整的东西' }
+      ]
+    },
+    move: {
+      theme: '运动',
+      title: '每日活动计划',
+      tagline: '让身体，先动起来',
+      icon: 'sun',
+      goals: [
+        { icon: 'sun', title: '活动 30 分钟', detail: '走路、跳舞、瑜伽都算' },
+        { icon: 'leaf', title: '走到 6000 步', detail: '不赶时间，多走几步' },
+        { icon: 'heart', title: '睡前拉伸 5 分钟', detail: '和身体说一声辛苦了' }
+      ]
+    },
+    custom: {
+      theme: '自定义',
+      title: '我的一段计划',
+      tagline: '按自己的节奏来',
+      icon: 'leaf',
+      goals: [
+        { icon: 'leaf', title: '完成今天的小目标', detail: '写下最重要的那一件' },
+        { icon: 'heart', title: '留 10 分钟给自己', detail: '什么都不做也可以' },
+        { icon: 'moon', title: '睡前简单复盘', detail: '今天有什么值得记住的' }
+      ]
+    }
+  };
+
   const ICONS = {
     leaf: '<path d="M20 4C12 4 5 8 5 15c0 3 2 5 5 5 7 0 10-9 10-16Z"/><path d="M4 21c3-7 8-11 13-13"/>',
     check: '<path d="m5 12.5 4.2 4.2L19 7"/>',
@@ -60,7 +118,8 @@
     trash: '<path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-.7 4.5"/><path d="M20 4v7h-7"/>',
     lock: '<rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
-    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>'
+    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+    flag: '<path d="M5 21V4M5 4h11l-1.8 3.5L16 11H5"/>'
   };
 
   const GOAL_ICON_KEYS = ['leaf', 'bowl', 'moon', 'heart', 'sun', 'clock'];
@@ -179,32 +238,46 @@
     ];
   }
 
+  function createPlanFromTemplate(templateId = 'diet', options = {}) {
+    const template = PLAN_TEMPLATES[templateId] || PLAN_TEMPLATES.diet;
+    const now = new Date().toISOString();
+    const goals = (options.goals || template.goals).map(goal => ({
+      id: uid('goal'),
+      icon: goal.icon || 'leaf',
+      title: goal.title,
+      detail: goal.detail || '',
+      points: DEFAULT_GOAL_POINTS,
+      ...(goal.limit != null ? { limit: Number(goal.limit) } : {})
+    }));
+    return {
+      id: uid('plan'),
+      title: options.title || template.title,
+      tagline: options.tagline || template.tagline,
+      theme: options.theme || template.theme,
+      icon: options.icon || template.icon,
+      template: options.template || templateId,
+      status: options.status || 'active',
+      startDate: options.startDate || todayKey(),
+      duration: Number(options.duration) || 14,
+      mealLimit: goals.find(g => g.limit != null)?.limit || 600,
+      goals,
+      milestones: makeMilestones(),
+      celebrated: [],
+      createdAt: now,
+      updatedAt: now,
+      ...(options.endedAt ? { endedAt: options.endedAt } : {})
+    };
+  }
+
   function seedState() {
     const now = new Date().toISOString();
+    const initialPlan = createPlanFromTemplate('diet', { status: 'draft' });
     return {
-      version: 1,
+      version: 2,
       createdAt: now,
-      plan: {
-        id: uid('plan'),
-        title: '轻盈饮食计划',
-        tagline: '不追求完美，只完成今天',
-        theme: '饮食',
-        status: 'draft',
-        startDate: todayKey(),
-        duration: 14,
-        mealLimit: 600,
-        goals: [
-          { id: 'no-fried', icon: 'oil', title: '不吃油炸', detail: '炸鸡、薯条、油条都先放一放', points: 5 },
-          { id: 'portion', icon: 'bowl', title: '每餐不超过 600 千卡', detail: '吃到七分饱，慢一点也没关系', points: 5, limit: 600 },
-          { id: 'no-late', icon: 'moon', title: '睡前 3 小时不进食', detail: '给肠胃留一点休息时间', points: 5 }
-        ],
-        milestones: makeMilestones(),
-        celebrated: [],
-        createdAt: now,
-        updatedAt: now
-      },
-      entries: {},
-      drafts: {},
+      plans: [initialPlan],
+      entriesByPlan: { [initialPlan.id]: {} },
+      journals: {},
       ledger: [],
       rewards: makeDefaultRewards(),
       redemptions: [],
@@ -219,43 +292,28 @@
   }
 
   function makeDemoState() {
-    const state = seedState();
+    const now = new Date().toISOString();
     const today = todayKey();
-    const start = addDays(today, -4);
-    state.plan.status = 'active';
-    state.plan.startDate = start;
-    state.plan.createdAt = new Date().toISOString();
-    state.plan.celebrated = [];
+    const diet = createPlanFromTemplate('diet', { status: 'active', startDate: addDays(today, -4) });
+    const sleep = createPlanFromTemplate('sleep', { status: 'active', startDate: addDays(today, -2) });
+    const state = seedState();
+    state.plans = [diet, sleep];
+    state.entriesByPlan = { [diet.id]: {}, [sleep.id]: {} };
+    state.journals = {};
+    state.ledger = [];
+    state.redemptions = [];
 
-    const snapshot = makeEntrySnapshot(state.plan.goals);
-    const notes = [
-      '第一天比想象中轻松，午饭后没有想找零食。',
-      '聚餐时把油炸的那道菜换成了清炒时蔬。',
-      '下午有点饿，加了一小把坚果，晚饭吃得很稳。',
-      '晚饭吃得很慢，七分饱刚刚好。'
-    ];
-    const moods = ['light', 'okay', 'light', 'light'];
-
-    for (let i = 0; i < 4; i += 1) {
-      const key = addDays(start, i);
+    function addDemoEntry(plan, key, index, note, mood, bonus) {
+      const snapshot = makeEntrySnapshot(plan.goals);
       const results = Object.fromEntries(snapshot.map(g => [g.id, true]));
       const dailyPoints = DAILY_POINTS;
-      let bonus = 0;
-      if (i === 0) {
-        bonus = 10;
-        state.plan.celebrated.push({ day: 1, date: key });
-      }
-      if (i === 2) {
-        bonus = 20;
-        state.plan.celebrated.push({ day: 3, date: key });
-      }
-      state.entries[key] = {
+      state.entriesByPlan[plan.id][key] = {
         date: key,
         snapshot,
         results,
         completed: true,
-        mood: moods[i],
-        note: notes[i],
+        mood,
+        note,
         photo: '',
         dailyPoints,
         bonusPoints: bonus,
@@ -264,56 +322,152 @@
         checkedAt: `${key}T20:30:00`
       };
       state.ledger.push({
-        id: uid('daily'), date: key, sourceDate: key, type: 'daily', delta: dailyPoints, label: `完成第 ${i + 1} 天打卡`, createdAt: `${key}T20:30:00`
+        id: uid('daily'), planId: plan.id, date: key, sourceDate: key, type: 'daily', delta: dailyPoints, label: `完成第 ${index + 1} 天打卡`, createdAt: `${key}T20:30:00`
       });
       if (bonus) {
         state.ledger.push({
-          id: uid('milestone'), date: key, sourceDate: key, type: 'milestone', delta: bonus, label: i === 0 ? '阶段奖励 · 第一步' : '阶段奖励 · 节奏感', createdAt: `${key}T20:30:00`
+          id: uid('milestone'), planId: plan.id, date: key, sourceDate: key, type: 'milestone', delta: bonus, label: `阶段奖励 · ${plan.title}`, createdAt: `${key}T20:30:00`
         });
       }
+      if (!state.journals[key]) state.journals[key] = { mood, note, photo: '' };
+    }
+
+    const dietNotes = [
+      '第一天比想象中轻松，午饭后没有想找零食。',
+      '聚餐时把油炸的那道菜换成了清炒时蔬。',
+      '下午有点饿，加了一小把坚果，晚饭吃得很稳。',
+      '晚饭吃得很慢，七分饱刚刚好。'
+    ];
+    const dietMoods = ['light', 'okay', 'light', 'light'];
+    for (let i = 0; i < 4; i += 1) {
+      const key = addDays(diet.startDate, i);
+      let bonus = 0;
+      if (i === 0) {
+        bonus = 10;
+        diet.celebrated.push({ day: 1, date: key });
+      }
+      if (i === 2) {
+        bonus = 20;
+        diet.celebrated.push({ day: 3, date: key });
+      }
+      addDemoEntry(diet, key, i, dietNotes[i], dietMoods[i], bonus);
+    }
+
+    const sleepNotes = ['十一点前放下了手机。', '睡够了七个小时，早上没那么挣扎。'];
+    for (let i = 0; i < 2; i += 1) {
+      const key = addDays(sleep.startDate, i);
+      const bonus = i === 0 ? 10 : 0;
+      if (i === 0) sleep.celebrated.push({ day: 1, date: key });
+      addDemoEntry(sleep, key, i, sleepNotes[i], i === 0 ? 'okay' : 'light', bonus);
     }
 
     state.redemptions.push({
-      id: uid('redemption'), rewardId: 'movie', title: '完整看一部电影', cost: 30, date: addDays(today, -1), createdAt: new Date().toISOString()
+      id: uid('redemption'), rewardId: 'movie', title: '完整看一部电影', cost: 30, date: addDays(today, -1), createdAt: now
     });
     state.ledger.push({
-      id: uid('redeem'), date: addDays(today, -1), sourceDate: addDays(today, -1), type: 'redeem', delta: -30, label: '兑换 · 完整看一部电影', createdAt: new Date().toISOString()
+      id: uid('redeem'), date: addDays(today, -1), sourceDate: addDays(today, -1), type: 'redeem', delta: -30, label: '兑换 · 完整看一部电影', createdAt: now
     });
-    state.drafts[today] = { checked: {}, mood: 'light', note: '', photo: '' };
     return state;
   }
 
+  function normalizeGoal(goal) {
+    return {
+      ...goal,
+      id: goal.id || uid('goal'),
+      icon: goal.icon || 'leaf',
+      title: String(goal.title || '一件小事'),
+      detail: String(goal.detail || ''),
+      points: DEFAULT_GOAL_POINTS,
+      ...(goal.limit != null ? { limit: Number(goal.limit) || 600 } : {})
+    };
+  }
+
+  function normalizePlan(rawPlan) {
+    const base = createPlanFromTemplate('diet', { status: rawPlan.status || 'active' });
+    const plan = { ...base, ...rawPlan };
+    plan.id = plan.id || uid('plan');
+    plan.title = String(plan.title || base.title);
+    plan.tagline = String(plan.tagline || base.tagline);
+    plan.theme = String(plan.theme || '自定义');
+    plan.icon = plan.icon || 'leaf';
+    plan.status = ['draft', 'active', 'ended'].includes(plan.status) ? plan.status : 'active';
+    plan.startDate = /^\d{4}-\d{2}-\d{2}$/.test(plan.startDate || '') ? plan.startDate : todayKey();
+    plan.duration = Number(plan.duration) || 14;
+    plan.goals = Array.isArray(plan.goals) && plan.goals.length
+      ? plan.goals.map(normalizeGoal)
+      : base.goals;
+    plan.milestones = Array.isArray(plan.milestones) && plan.milestones.length
+      ? plan.milestones
+      : makeMilestones();
+    makeMilestones().forEach(baseMilestone => {
+      if (!plan.milestones.some(m => m.day === baseMilestone.day)) plan.milestones.push(baseMilestone);
+    });
+    plan.celebrated = Array.isArray(plan.celebrated) ? plan.celebrated : [];
+    plan.mealLimit = Number(plan.mealLimit) || 600;
+    plan.createdAt = plan.createdAt || new Date().toISOString();
+    plan.updatedAt = plan.updatedAt || plan.createdAt;
+    return plan;
+  }
+
   function normalizeState(raw) {
-    if (!raw || typeof raw !== 'object' || !raw.plan) return null;
+    if (!raw || typeof raw !== 'object') return null;
+    const rawPlans = Array.isArray(raw.plans) && raw.plans.length
+      ? raw.plans
+      : (raw.plan ? [raw.plan] : null);
+    if (!rawPlans) return null;
+
     const base = seedState();
+    const plans = rawPlans.map(normalizePlan);
     const state = {
       ...base,
       ...raw,
-      plan: { ...base.plan, ...raw.plan },
-      entries: raw.entries && typeof raw.entries === 'object' ? raw.entries : {},
-      drafts: raw.drafts && typeof raw.drafts === 'object' ? raw.drafts : {},
+      version: 2,
+      plans,
       ledger: Array.isArray(raw.ledger) ? raw.ledger : [],
       rewards: Array.isArray(raw.rewards) && raw.rewards.length ? raw.rewards : base.rewards,
       redemptions: Array.isArray(raw.redemptions) ? raw.redemptions : [],
       settings: { ...base.settings, ...(raw.settings || {}) }
     };
-    state.plan.goals = Array.isArray(state.plan.goals) && state.plan.goals.length
-      ? state.plan.goals.map(g => ({
-        ...g,
-        id: g.id || uid('goal'),
-        icon: g.icon || 'leaf',
-        points: Number(g.points) || DEFAULT_GOAL_POINTS
-      }))
-      : base.plan.goals;
-    state.plan.milestones = Array.isArray(state.plan.milestones) && state.plan.milestones.length
-      ? state.plan.milestones
-      : makeMilestones();
-    makeMilestones().forEach(baseMilestone => {
-      if (!state.plan.milestones.some(m => m.day === baseMilestone.day)) state.plan.milestones.push(baseMilestone);
+
+    const entriesByPlan = {};
+    plans.forEach(plan => {
+      const source = raw.entriesByPlan && raw.entriesByPlan[plan.id]
+        ? raw.entriesByPlan[plan.id]
+        : (plans.length === 1 && raw.entries ? raw.entries : {});
+      entriesByPlan[plan.id] = {};
+      Object.entries(source || {}).forEach(([date, entry]) => {
+        if (!entry || !entry.date) return;
+        entriesByPlan[plan.id][date] = { ...entry, planId: plan.id };
+      });
     });
-    state.plan.celebrated = Array.isArray(state.plan.celebrated) ? state.plan.celebrated : [];
-    state.plan.duration = Number(state.plan.duration) || 14;
-    state.plan.mealLimit = Number(state.plan.mealLimit) || 600;
+
+    let journals = raw.journals && typeof raw.journals === 'object' ? { ...raw.journals } : {};
+    Object.values(entriesByPlan).forEach(entries => {
+      Object.values(entries).forEach(entry => {
+        if (!journals[entry.date] && (entry.note || entry.photo || entry.mood)) {
+          journals[entry.date] = { mood: entry.mood || '', note: entry.note || '', photo: entry.photo || '' };
+        }
+      });
+    });
+    if (raw.drafts && typeof raw.drafts === 'object') {
+      Object.entries(raw.drafts).forEach(([date, draft]) => {
+        if (!journals[date] && (draft.note || draft.photo || draft.mood)) {
+          journals[date] = { mood: draft.mood || '', note: draft.note || '', photo: draft.photo || '' };
+        }
+      });
+    }
+
+    state.entriesByPlan = entriesByPlan;
+    state.journals = journals;
+    state.plans = plans;
+    if (plans.length === 1) {
+      state.ledger = state.ledger.map(item => (
+        item.delta > 0 && !item.planId ? { ...item, planId: plans[0].id } : item
+      ));
+    }
+    delete state.plan;
+    delete state.entries;
+    delete state.drafts;
     return state;
   }
 
@@ -355,11 +509,14 @@
     screen: 'today',
     calYear: new Date().getFullYear(),
     calMonth: new Date().getMonth(),
+    planFocusId: null,
+    calPlanFilter: 'all',
     focusedDate: null
   };
 
   let planEditor = null;
   let rewardDraft = null;
+  let newPlanDraft = null;
   let lastFocused = null;
   let toastTimer = null;
   let confettiFrame = null;
@@ -371,36 +528,77 @@
   const toastEl = $('#toast');
 
   /* ---------- Derived data ---------- */
-  const plan = () => state.plan;
-  const isDraft = () => state.plan.status === 'draft';
-  const activeMilestones = () => plan().milestones.filter(m => m.day <= (Number(plan().duration) || 14));
+  function getPlan(planId = state.ui.planFocusId) {
+    return state.plans.find(p => p.id === planId) || state.plans[0];
+  }
+
+  const plan = () => getPlan();
+  const isDraft = () => state.plans.length === 1 && plan().status === 'draft';
+
+  function getPlanEntries(planId) {
+    if (!state.entriesByPlan[planId]) state.entriesByPlan[planId] = {};
+    return state.entriesByPlan[planId];
+  }
+
+  function getEntry(planId, date = todayKey()) {
+    return getPlanEntries(planId)[date] || null;
+  }
+
+  function getJournal(date = todayKey()) {
+    if (!state.journals[date]) state.journals[date] = { mood: '', note: '', photo: '' };
+    return state.journals[date];
+  }
+
+  function activeMilestones(planArg = plan()) {
+    return planArg.milestones.filter(m => m.day <= (Number(planArg.duration) || 14));
+  }
+
   const balance = () => sum(state.ledger, t => t.delta);
   const totalEarned = () => sum(state.ledger.filter(t => t.delta > 0), t => t.delta);
 
-  function getDraft(date = todayKey()) {
-    if (!state.drafts[date]) state.drafts[date] = { checked: {}, mood: '', note: '', photo: '' };
-    if (!state.drafts[date].checked) state.drafts[date].checked = {};
-    return state.drafts[date];
-  }
-
-  function getPlanDayInfo(date = todayKey()) {
-    const diff = diffDays(plan().startDate, date) + 1;
-    const duration = Number(plan().duration) || 14;
+  function getPlanDayInfo(planArg = plan(), date = todayKey()) {
+    const p = typeof planArg === 'string' ? getPlan(planArg) : planArg;
+    const diff = diffDays(p.startDate, date) + 1;
+    const duration = Number(p.duration) || 14;
     return {
       dayNo: clamp(diff, 1, duration),
       rawDay: diff,
       duration,
       ended: diff > duration,
       beforeStart: diff < 1,
-      endDate: addDays(plan().startDate, duration - 1)
+      endDate: addDays(p.startDate, duration - 1)
     };
   }
 
-  function computeStreak(date = todayKey()) {
+  function isPlanOnDate(planArg, date) {
+    if (!planArg || planArg.status === 'draft' || planArg.status === 'ended') return false;
+    const info = getPlanDayInfo(planArg, date);
+    if (info.beforeStart || info.ended) return false;
+    if (planArg.endedAt && date > String(planArg.endedAt).slice(0, 10)) return false;
+    return true;
+  }
+
+  function activePlansToday(date = todayKey()) {
+    return state.plans.filter(p => p.status === 'active' && isPlanOnDate(p, date));
+  }
+
+  function plansOnDate(date) {
+    return state.plans.filter(p => isPlanOnDate(p, date));
+  }
+
+  function getPlanStatus(planArg = plan()) {
+    if (planArg.status === 'draft') return 'draft';
+    if (planArg.status === 'ended') return 'ended';
+    return getPlanDayInfo(planArg).ended ? 'ended' : 'active';
+  }
+
+  function computeStreak(planId = plan().id, date = todayKey()) {
+    const p = getPlan(planId);
+    const entries = getPlanEntries(p.id);
     let cursor = date;
-    if (!state.entries[cursor] || !state.entries[cursor].completed) cursor = addDays(cursor, -1);
+    if (!entries[cursor] || !entries[cursor].completed) cursor = addDays(cursor, -1);
     let count = 0;
-    while (state.entries[cursor] && state.entries[cursor].completed && dayNumber(cursor) >= dayNumber(plan().startDate)) {
+    while (entries[cursor] && entries[cursor].completed && dayNumber(cursor) >= dayNumber(p.startDate)) {
       count += 1;
       cursor = addDays(cursor, -1);
       if (count > 3660) break;
@@ -408,18 +606,19 @@
     return count;
   }
 
-  function planEntries() {
-    const info = getPlanDayInfo();
-    return Object.values(state.entries)
-      .filter(e => e.date >= plan().startDate && e.date <= info.endDate);
+  function planEntries(planId = plan().id) {
+    const p = getPlan(planId);
+    const info = getPlanDayInfo(p);
+    return Object.values(getPlanEntries(p.id))
+      .filter(e => e.date >= p.startDate && e.date <= info.endDate);
   }
 
-  function countPlanFullDays() {
-    return planEntries().filter(e => e.completed).length;
+  function countPlanFullDays(planId = plan().id) {
+    return planEntries(planId).filter(e => e.completed).length;
   }
 
-  function bestPlanStreak() {
-    const dates = planEntries().filter(e => e.completed).map(e => e.date).sort();
+  function bestPlanStreak(planId = plan().id) {
+    const dates = planEntries(planId).filter(e => e.completed).map(e => e.date).sort();
     let best = 0;
     let running = 0;
     let previous = null;
@@ -431,23 +630,30 @@
     return best;
   }
 
-  function nextMilestone(streak = computeStreak()) {
-    return activeMilestones().find(m => m.day > streak) || null;
+  function nextMilestone(planArg = plan(), streak = computeStreak(planArg.id)) {
+    return activeMilestones(planArg).find(m => m.day > streak) || null;
   }
 
-  function isMilestoneDone(day) {
-    return plan().celebrated.some(c => c.day === day);
+  function isMilestoneDone(day, planArg = plan()) {
+    return planArg.celebrated.some(c => c.day === day);
   }
 
-  function entriesInMonth(year, month) {
+  function entriesInMonth(year, month, planId = plan().id) {
     const prefix = `${year}-${pad2(month + 1)}-`;
-    return Object.values(state.entries)
+    return Object.values(getPlanEntries(planId))
       .filter(e => e.date.startsWith(prefix))
       .sort((a, b) => b.date.localeCompare(a.date));
   }
 
-  function recentEntries(limit = 20) {
-    return Object.values(state.entries).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
+  function allEntriesInMonth(year, month) {
+    const prefix = `${year}-${pad2(month + 1)}-`;
+    const list = [];
+    state.plans.forEach(p => {
+      Object.values(getPlanEntries(p.id)).forEach(entry => {
+        if (entry.date.startsWith(prefix)) list.push({ planId: p.id, entry });
+      });
+    });
+    return list.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
   }
 
   function possibleDailyPoints() {
@@ -499,19 +705,20 @@
       </div>`).join('');
   }
 
-  function ring(checked) {
+  function ring(done, total) {
     const radius = 42;
     const circumference = 2 * Math.PI * radius;
-    const offset = circumference * (checked ? 0 : 1);
+    const ratio = total > 0 ? clamp(done / total, 0, 1) : 0;
+    const offset = circumference * (1 - ratio);
     return `
-      <div class="hero__ring${checked ? ' is-checked' : ''}" aria-label="${checked ? '今天已经打卡' : '今天还没有打卡'}">
+      <div class="hero__ring${total > 0 && done === total ? ' is-checked' : ''}" aria-label="今日计划完成 ${done} / ${total}">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle class="ring-track" cx="50" cy="50" r="${radius}"></circle>
           <circle class="ring-value" cx="50" cy="50" r="${radius}" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
         </svg>
         <div class="hero__ring-inner">
-          <span class="hero__ring-number">${checked ? '1' : '0'}<small style="font-size:12px;color:rgba(248,242,228,.45)">/1</small></span>
-          <span class="hero__ring-label">${checked ? '今日已打卡' : '一次打卡'}</span>
+          <span class="hero__ring-number">${done}<small style="font-size:12px;color:rgba(248,242,228,.45)">/${total}</small></span>
+          <span class="hero__ring-label">今日计划</span>
         </div>
       </div>`;
   }
@@ -534,14 +741,14 @@
       </button>`).join('')}</div>`;
   }
 
-  function recordCard(entry) {
-    const draft = getDraft();
-    const mood = entry ? entry.mood : draft.mood;
-    const note = entry ? entry.note || '' : draft.note || '';
-    const photo = entry ? entry.photo : draft.photo;
+  function recordCard() {
+    const journal = getJournal();
+    const mood = journal.mood || '';
+    const note = journal.note || '';
+    const photo = journal.photo || '';
     return `
       <section class="section" aria-labelledby="recordTitle">
-        ${sectionHead('今天的记录', '<span class="section-head__link">只写给自己看</span>')}
+        ${sectionHead('今天的记录', '<span class="section-head__link">所有计划共用</span>')}
         <div class="soft-card record-card">
           <div class="record-card__head">
             <h3 class="record-card__title" id="recordTitle">此刻的感觉</h3>
@@ -549,7 +756,7 @@
           </div>
           ${moodButtons(mood)}
           <div class="note-wrap">
-            <textarea class="note-input" data-note-input maxlength="${MAX_NOTE}" placeholder="今天哪一餐吃得最舒服？有什么想记住的？" aria-label="今天的记录">${esc(note)}</textarea>
+            <textarea class="note-input" data-note-input maxlength="${MAX_NOTE}" placeholder="今天有什么想记住的？一点小变化也算。" aria-label="今天的记录">${esc(note)}</textarea>
             <span class="note-count" id="noteCount">${note.length}/${MAX_NOTE}</span>
           </div>
           ${photo ? `
@@ -563,14 +770,14 @@
               <span>${photo ? '换一张照片' : '加一张照片'}</span>
               <input type="file" accept="image/*" data-photo-input aria-label="上传今天的照片">
             </label>
-            <span class="record-card__hint">${entry ? '已存入今天' : '打卡时一并保存'}</span>
+            <span class="record-card__hint">只留在这台设备</span>
           </div>
         </div>
       </section>`;
   }
 
-  function quoteCard(date, dayNo) {
-    const text = QUOTES[(dayNumber(date) + dayNo) % QUOTES.length];
+  function quoteCard(date) {
+    const text = QUOTES[dayNumber(date) % QUOTES.length];
     return `
       <div class="quote soft-card">
         <span class="quote__mark" aria-hidden="true">“</span>
@@ -581,195 +788,240 @@
       </div>`;
   }
 
+  function planTodayCard(planArg) {
+    const date = todayKey();
+    const info = getPlanDayInfo(planArg, date);
+    const entry = getEntry(planArg.id, date);
+    const streak = computeStreak(planArg.id, date);
+    const next = nextMilestone(planArg, streak);
+    const rules = planArg.goals.map(g => g.title).join(' · ');
+    return `
+      <article class="plan-card${entry ? ' is-done' : ''}">
+        <div class="plan-card__head">
+          <span class="plan-card__icon">${icon(planArg.icon || 'leaf', 18)}</span>
+          <div class="plan-card__title-wrap">
+            <div class="plan-card__title">${esc(planArg.title)}</div>
+            <div class="plan-card__meta">第 ${info.dayNo} / ${info.duration} 天 · 连续 ${streak} 天</div>
+          </div>
+          <span class="plan-card__status">${entry ? '已打卡' : '待打卡'}</span>
+        </div>
+        <p class="plan-card__rules">${esc(rules)}</p>
+        <div class="plan-card__foot">
+          <span class="plan-card__hint">${entry
+            ? `今日 +${entry.pointsEarned} 积分`
+            : next ? `再连续 ${next.day - streak} 天 · ${esc(next.title)}` : '今天打卡 +25 积分'}</span>
+          ${entry
+            ? `<button type="button" class="plan-card__edit" data-action="undo-checkin" data-plan-id="${planArg.id}">修改</button>`
+            : `<button type="button" class="btn btn--coral btn--small" data-action="checkin" data-plan-id="${planArg.id}">打卡 +25</button>`}
+        </div>
+      </article>`;
+  }
+
+  function emptyActivePlans() {
+    return `
+      <div class="empty">
+        <div class="empty__art">${icon('leaf', 27)}</div>
+        <h3 class="empty__title">今天没有进行中的计划</h3>
+        <p class="empty__text">多份计划可以同时进行。<br>新建一份，或去计划库看看。</p>
+        <div class="empty__actions">
+          <button type="button" class="btn btn--primary btn--small" data-action="new-plan">新建计划</button>
+          <button type="button" class="btn btn--ghost btn--small" data-action="go" data-screen="plan">计划库</button>
+        </div>
+      </div>`;
+  }
+
   /* ---------- Today ---------- */
   function renderToday() {
     const date = todayKey();
-    const info = getPlanDayInfo(date);
-    if (info.ended) return renderEnded(info);
-
-    const entry = state.entries[date];
-    const goals = entry ? entry.snapshot : plan().goals;
-    const checked = Boolean(entry);
-    const streak = computeStreak(date);
-    const next = nextMilestone(streak);
-    const titleMap = checked
-      ? '今天，<em>刚刚好</em>。'
-      : streak > 0
-        ? '今天，<em>继续就好</em>。'
-        : info.dayNo === 1
-          ? '从今天起，<em>慢慢来</em>。'
-          : '把今天，<em>慢慢过好</em>。';
-    const subline = `第 ${info.dayNo} 天 / ${info.duration} 天 · ${plan().title}`;
-    const heroLines = [
-      ['把今天，', '吃得轻一点。'],
-      ['慢一点吃，', '身体会知道。'],
-      ['不追求完美，', '只完成今天。'],
-      ['七分饱，', '刚刚好。'],
-      ['今天也，', '好好吃饭。']
-    ][info.dayNo % 5];
-    const possible = possibleDailyPoints(goals);
-    const earned = entry ? entry.pointsEarned : 0;
+    const plans = activePlansToday(date);
+    const total = plans.length;
+    const done = plans.filter(p => getEntry(p.id, date)).length;
+    const allDone = total > 0 && done === total;
+    const title = total === 0
+      ? '今天，先给生活<br><em>加一件小事</em>。'
+      : allDone
+        ? '今天，<em>刚刚好</em>。'
+        : done > 0
+          ? '今天，<em>继续就好</em>。'
+          : '把今天，<em>一件件完成</em>。';
+    const heroTitle = total === 0
+      ? '从一份计划开始。'
+      : allDone ? '全部都完成了，<br>今天很完整。' : '一件一件来，<br>不用着急。';
+    const heroSub = total === 0
+      ? '没有进行中的计划，今天可以从容一点。'
+      : `${total} 个计划 · 已完成 ${done} 个 · 每个计划 +25 积分`;
 
     return `
       <section class="screen">
         ${topbar()}
         <div class="today-head">
-          <p class="today-head__date">${dateCN(date)} · ${weekdayCN(date)} <b>· 第 ${info.dayNo} 天</b></p>
-          <h1 class="today-head__title">${titleMap}</h1>
-          <p class="today-head__sub">${esc(subline)}</p>
+          <p class="today-head__date">${dateCN(date)} · ${weekdayCN(date)} <b>· ${total} 个计划</b></p>
+          <h1 class="today-head__title">${title}</h1>
+          <p class="today-head__sub">今天也要，按自己的速度来。</p>
         </div>
 
         <section class="hero" aria-label="今日计划">
           <div class="hero__top">
             <span class="hero__tag">${icon('leaf', 12)} 今日计划</span>
-            <span class="hero__day">DAY ${pad2(info.dayNo)} / ${info.duration}</span>
+            <span class="hero__day">${done} / ${total} DONE</span>
           </div>
           <div class="hero__main">
             <div>
-              <h2 class="hero__title">${heroLines[0]}<br>${heroLines[1]}</h2>
-              <p class="hero__sub">${esc(plan().tagline)}</p>
+              <h2 class="hero__title">${heroTitle}</h2>
+              <p class="hero__sub">${esc(heroSub)}</p>
             </div>
-            ${ring(checked)}
+            ${ring(done, total)}
           </div>
           <div class="hero__streak">
-            ${icon('flame', 14)}
-            <span>${streak > 0 ? `连续 ${streak} 天` : '今天开始，就算第 1 天'}</span>
+            ${icon('spark', 14)}
+            <span>每完成一个计划 +25 积分</span>
           </div>
         </section>
 
-        <div class="check-card">
-          <div class="check-card__head">
-            <h3 class="check-card__title">今天要做到</h3>
-            <span class="check-card__hint">${entry ? `已打卡 +${earned}` : `一次打卡 +${possible}`}</span>
-          </div>
-          ${goals.map(reminderRow).join('')}
-        </div>
-
-        ${entry ? `
-          <div class="done-banner">
-            <span class="done-banner__icon">${icon('check', 16, 2.2)}</span>
-            <span class="done-banner__text">
-              <b>今天已打卡</b>
-              <span>第 ${info.dayNo} 天 · 记录会一直留在这里</span>
-            </span>
-            <button type="button" data-action="undo-checkin">修改</button>
-          </div>` : `
-          <button type="button" class="btn btn--coral checkin-btn" data-action="checkin">
-            <span class="btn__spark">${icon('check', 13, 2)}</span>
-            完成今日打卡 · +${possible} 积分
-          </button>`}
-
-        <div class="streak-strip">
-          <span class="streak-strip__flame">${icon('flame', 19)}</span>
-          <div class="streak-strip__body">
-            <div class="streak-strip__title">连续 ${streak} 天 <span>最长 ${Math.max(bestPlanStreak(), streak)} 天</span></div>
-            <div class="streak-strip__hint">${next
-              ? `再连续 ${next.day - streak} 天，点亮「${esc(next.title)}」+${next.bonus} 分`
-              : '本期阶段奖励已全部点亮，剩下的每一天都是加餐。'}</div>
-            <div class="streak-dots" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i class="${i < (next ? Math.round((streak / next.day) * 7) : 7) ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="section today-plans">
+          ${sectionHead('今天要打卡', `<span class="section-head__link">${done} / ${total}</span>`)}
+          <div class="plan-cards">
+            ${plans.map(planTodayCard).join('') || emptyActivePlans()}
           </div>
         </div>
 
-        ${recordCard(entry)}
-        ${quoteCard(date, info.dayNo)}
-      </section>`;
-  }
-
-  function renderEnded(info) {
-    const full = countPlanFullDays();
-    const points = totalEarned();
-    const best = bestPlanStreak();
-    return `
-      <section class="screen">
-        ${topbar()}
-        <div class="today-head">
-          <p class="today-head__date">${dateCN(info.endDate)} 结束 <b>· 本期回顾</b></p>
-        </div>
-        <section class="ended-hero">
-          <p class="ended-hero__day">${info.duration} DAYS · ${full >= info.duration ? 'COMPLETE' : 'REVIEW'}</p>
-          <h1 class="ended-hero__title">${full >= info.duration ? `${info.duration} 天，<br>走完了。` : '这一期，<br>先走到这里。'}</h1>
-          <p class="ended-hero__sub">${full >= info.duration
-            ? '不是结束，是你已经拥有了新的节奏。给自己一个真实的奖励吧。'
-            : `完成了 ${full} 次打卡。没走完也没关系，愿意回来的人，随时可以再开始。`}</p>
-          <div class="ended-stats">
-            <div class="ended-stat"><b>${full}</b><span>打卡天数</span></div>
-            <div class="ended-stat"><b>${best}</b><span>最长连续</span></div>
-            <div class="ended-stat"><b>${points}</b><span>累计积分</span></div>
-          </div>
-        </section>
-        <div class="section">
-          <button type="button" class="btn btn--primary btn--block" data-action="rotate-plan">${icon('refresh', 15)} 再来一期</button>
-          <p class="footer-note">沿用这份计划，从今天重新开始；历史记录和积分都会保留。</p>
-        </div>
-        <div class="section">
-          ${sectionHead('这一期的记录', '<a class="section-head__link" href="#history">打开日历 →</a>')}
-          <div class="entries">
-            ${recentEntries(4).map(entryCard).join('') || emptyEntries()}
-          </div>
-        </div>
+        ${recordCard()}
+        ${quoteCard(date)}
       </section>`;
   }
 
   /* ---------- Calendar ---------- */
-  function entryCard(entry) {
+  function entryCard(entry, planArg = null) {
     const d = parseKey(entry.date);
-    const mood = moodOf(entry.mood);
+    const journal = state.journals[entry.date] || {};
+    const mood = moodOf(journal.mood || entry.mood);
+    const note = journal.note || entry.note || '';
+    const photo = journal.photo || entry.photo;
     return `
       <button type="button" class="entry-card" data-action="open-day" data-date="${entry.date}">
         <span class="entry-card__date"><b>${d.getDate()}</b><span>${d.getMonth() + 1} 月</span></span>
         <span class="entry-card__body">
           <span class="entry-card__title">${entry.completed ? '已打卡' : '当天记录'} ${mood ? `<span class="entry-card__mood">${mood.emoji} ${mood.label}</span>` : ''}</span>
-          <span class="entry-card__text">${esc(entry.note || '这天没有留下文字。')}</span>
-          <span class="entry-card__meta">${weekdayCN(entry.date)} <i></i> ${entry.completed ? '完成一次打卡' : '部分记录'}${entry.photo ? '<i></i> 有照片' : ''}</span>
+          <span class="entry-card__text">${esc(note || '这天没有留下文字。')}</span>
+          <span class="entry-card__meta">${weekdayCN(entry.date)}${planArg ? ` <i></i> ${esc(planArg.title)}` : ''}${photo ? '<i></i> 有照片' : ''}</span>
         </span>
         <span class="entry-card__points">+${entry.pointsEarned || 0}</span>
       </button>`;
   }
 
-  function emptyEntries() {
+  function daySummaryCard(date, items) {
+    const d = parseKey(date);
+    const journal = getJournal(date);
+    const mood = moodOf(journal.mood);
+    const done = items.filter(item => item.entry.completed).length;
+    const names = items.map(item => getPlan(item.planId).title).join('、');
+    const points = sum(items, item => item.entry.pointsEarned || 0);
+    return `
+      <button type="button" class="entry-card" data-action="open-day" data-date="${date}">
+        <span class="entry-card__date"><b>${d.getDate()}</b><span>${d.getMonth() + 1} 月</span></span>
+        <span class="entry-card__body">
+          <span class="entry-card__title">${done} 个计划已打卡 ${mood ? `<span class="entry-card__mood">${mood.emoji} ${mood.label}</span>` : ''}</span>
+          <span class="entry-card__text">${esc(journal.note || '这天没有留下文字。')}</span>
+          <span class="entry-card__meta">${weekdayCN(date)} <i></i> ${esc(names)}${journal.photo ? '<i></i> 有照片' : ''}</span>
+        </span>
+        <span class="entry-card__points">+${points}</span>
+      </button>`;
+  }
+
+  function emptyEntries(filterPlan) {
     return `
       <div class="empty">
         <div class="empty__art">${icon('calendar', 27)}</div>
         <h3 class="empty__title">这个月还没有打卡</h3>
-        <p class="empty__text">点一下今天，留下第一个格子。<br>一天一次，就算数。</p>
-        <button type="button" class="btn btn--primary btn--small" style="margin-top:14px" data-action="go" data-screen="today">去今天打卡</button>
+        <p class="empty__text">${filterPlan ? `「${esc(filterPlan.title)}」这个月还没有记录。` : '点一下今天，留下第一个格子。<br>一天一次，就算数。'}</p>
+        <div class="empty__actions">
+          <button type="button" class="btn btn--primary btn--small" data-action="go" data-screen="today">去今天打卡</button>
+        </div>
       </div>`;
+  }
+
+  function calendarFilterPlan() {
+    if (state.ui.calPlanFilter === 'all') return null;
+    const found = state.plans.find(p => p.id === state.ui.calPlanFilter);
+    if (!found) {
+      state.ui.calPlanFilter = 'all';
+      return null;
+    }
+    return found;
   }
 
   function renderHistory() {
     const year = state.ui.calYear;
     const month = state.ui.calMonth;
     const today = todayKey();
+    const filterPlan = calendarFilterPlan();
     const first = new Date(year, month, 1);
     const offset = (first.getDay() + 6) % 7;
-    const total = monthDays(year, month);
-    const monthEntries = entriesInMonth(year, month);
-    const fullCount = monthEntries.filter(e => e.completed).length;
-    const points = sum(monthEntries, e => e.pointsEarned || 0);
-    const planInfo = getPlanDayInfo();
-    const todayEntry = state.entries[today];
-    const streak = computeStreak();
+    const totalDays = monthDays(year, month);
+    const monthEntries = filterPlan ? entriesInMonth(year, month, filterPlan.id) : [];
+    const allMonth = filterPlan ? [] : allEntriesInMonth(year, month);
+    const points = filterPlan
+      ? sum(monthEntries, e => e.pointsEarned || 0)
+      : sum(allMonth, item => item.entry.pointsEarned || 0);
+    const todayActive = activePlansToday(today);
+    const todayDone = todayActive.filter(p => getEntry(p.id, today));
+    const todayFilterEntry = filterPlan ? getEntry(filterPlan.id, today) : null;
+    const groups = {};
+    if (!filterPlan) {
+      allMonth.forEach(item => {
+        if (!groups[item.entry.date]) groups[item.entry.date] = [];
+        groups[item.entry.date].push(item);
+      });
+    }
+    const groupDays = Object.keys(groups).sort((a, b) => b.localeCompare(a));
     const cells = [];
+    let completeDays = 0;
 
     for (let i = 0; i < offset; i += 1) cells.push('<span class="cal-day is-outside" aria-hidden="true"></span>');
-    for (let day = 1; day <= total; day += 1) {
+    for (let day = 1; day <= totalDays; day += 1) {
       const key = `${year}-${pad2(month + 1)}-${pad2(day)}`;
-      const entry = state.entries[key];
       const future = dayNumber(key) > dayNumber(today);
       const isToday = key === today;
-      const inPlan = dayNumber(key) >= dayNumber(plan().startDate) && dayNumber(key) <= dayNumber(planInfo.endDate);
       const classes = ['cal-day'];
-      if (entry) {
-        classes.push(entry.completed ? 'is-full' : 'is-partial');
-        if (entry.note || entry.photo) classes.push('has-note');
+      let checked = 0;
+      let expected = 0;
+      let isFull = false;
+      let entriesForDay = [];
+
+      if (filterPlan) {
+        const entry = getEntry(filterPlan.id, key);
+        const onPlan = isPlanOnDate(filterPlan, key);
+        expected = onPlan ? 1 : 0;
+        checked = entry && entry.completed ? 1 : 0;
+        isFull = checked > 0;
+        entriesForDay = entry ? [{ planId: filterPlan.id, entry }] : [];
+        if (entry && !entry.completed) classes.push('is-partial');
+        else if (!entry && onPlan && !future && !isToday) classes.push('is-missed');
       } else {
-        if (future) classes.push('is-future');
-        else if (inPlan && !isToday) classes.push('is-missed');
+        const expectedPlans = plansOnDate(key);
+        expected = expectedPlans.length;
+        const allDayEntries = state.plans
+          .map(p => ({ planId: p.id, entry: getEntry(p.id, key) }))
+          .filter(item => item.entry);
+        entriesForDay = allDayEntries;
+        checked = allDayEntries.filter(item => item.entry.completed).length;
+        const checkedExpected = expectedPlans.filter(p => getEntry(p.id, key)?.completed).length;
+        isFull = expected > 0 ? checkedExpected === expected : checked > 0;
+        if (checked > 0 && !isFull) classes.push('is-partial');
+        else if (expected > 0 && checkedExpected === 0 && !future && !isToday) classes.push('is-missed');
       }
+
+      if (isFull) { classes.push('is-full'); completeDays += 1; }
+      const journal = state.journals[key] || {};
+      if (journal.note || journal.photo || entriesForDay.some(item => item.entry.note || item.entry.photo)) classes.push('has-note');
+      if (future && checked === 0) classes.push('is-future');
       if (isToday) classes.push('is-today');
-      const label = `${month + 1}月${day}日${entry ? (entry.completed ? '，已打卡' : '，部分记录') : ''}`;
-      const inner = `${day}${entry?.completed ? '<span class="cal-check" aria-hidden="true">✓</span>' : ''}`;
-      cells.push(entry
+
+      const label = `${month + 1}月${day}日${checked ? `，${checked} 个计划已打卡` : ''}`;
+      const checkMark = isFull ? '<span class="cal-check" aria-hidden="true">✓</span>' : '';
+      const countMark = !filterPlan && checked > 1 ? `<span class="cal-count" aria-hidden="true">${checked}</span>` : '';
+      const inner = `${day}${checkMark}${countMark}`;
+      cells.push(entriesForDay.length
         ? `<button type="button" class="${classes.join(' ')}" data-action="open-day" data-date="${key}" aria-label="${label}">${inner}</button>`
         : isToday
           ? `<button type="button" class="${classes.join(' ')}" data-action="go" data-screen="today" aria-label="今天，去打卡">${day}</button>`
@@ -777,21 +1029,67 @@
     }
     while (cells.length % 7 !== 0) cells.push('<span class="cal-day is-outside" aria-hidden="true"></span>');
 
+    const filterChips = `
+      <div class="calendar-filters" role="group" aria-label="按计划筛选日历">
+        <button type="button" class="filter-chip${filterPlan ? '' : ' is-active'}" data-action="calendar-filter" data-filter="all">全部</button>
+        ${state.plans.filter(p => p.status !== 'draft').map(p => `
+          <button type="button" class="filter-chip${filterPlan && filterPlan.id === p.id ? ' is-active' : ''}" data-action="calendar-filter" data-filter="${p.id}">
+            ${esc(p.title)}
+          </button>`).join('')}
+      </div>`;
+
+    let todayStrip = '';
+    if (filterPlan) {
+      const status = getPlanStatus(filterPlan);
+      todayStrip = `
+        <div class="calendar-today${todayFilterEntry ? ' is-done' : ''}">
+          <span class="calendar-today__icon">${icon(todayFilterEntry ? 'check' : (filterPlan.icon || 'leaf'), 17, 2)}</span>
+          <div class="calendar-today__body">
+            <b>${esc(filterPlan.title)} · 今天</b>
+            <span>${todayFilterEntry ? '今天已经打卡。' : status === 'ended' ? '本期已经结束。' : '今天还没有打卡。'}</span>
+          </div>
+          ${todayFilterEntry
+            ? '<span class="calendar-today__badge">已打卡</span>'
+            : status === 'active' && !todayFilterEntry && isPlanOnDate(filterPlan, today)
+              ? `<button type="button" class="btn btn--coral btn--small" data-action="checkin" data-plan-id="${filterPlan.id}">去打卡</button>`
+              : `<span class="calendar-today__badge">${status === 'ended' ? '已结束' : '未开始'}</span>`}
+        </div>`;
+    } else {
+      const remaining = todayActive.length - todayDone.length;
+      todayStrip = `
+        <div class="calendar-today${todayActive.length > 0 && remaining === 0 ? ' is-done' : ''}">
+          <span class="calendar-today__icon">${icon(remaining === 0 && todayActive.length ? 'check' : 'calendar', 17, 2)}</span>
+          <div class="calendar-today__body">
+            <b>今天 · ${dateCN(today)} ${weekdayCN(today)}</b>
+            <span>${todayActive.length === 0 ? '今天没有进行中的计划。' : `已完成 ${todayDone.length} / ${todayActive.length} 个计划。`}</span>
+          </div>
+          ${todayActive.length === 0
+            ? '<button type="button" class="btn btn--ghost btn--small" data-action="new-plan">新建计划</button>'
+            : remaining > 0
+              ? '<button type="button" class="btn btn--coral btn--small" data-action="go" data-screen="today">去打卡</button>'
+              : '<span class="calendar-today__badge">全部完成</span>'}
+        </div>`;
+    }
+
+    let stats;
+    if (filterPlan) {
+      stats = `
+        <div class="stat"><span class="stat__num">${monthEntries.filter(e => e.completed).length}<small>天</small></span><span class="stat__label">本月打卡</span></div>
+        <div class="stat"><span class="stat__num">${computeStreak(filterPlan.id)}<small>天</small></span><span class="stat__label">当前连续</span></div>
+        <div class="stat"><span class="stat__num">${points}<small>分</small></span><span class="stat__label">本月积分</span></div>`;
+    } else {
+      stats = `
+        <div class="stat"><span class="stat__num">${allMonth.filter(item => item.entry.completed).length}<small>次</small></span><span class="stat__label">本月打卡</span></div>
+        <div class="stat"><span class="stat__num">${completeDays}<small>天</small></span><span class="stat__label">全部完成</span></div>
+        <div class="stat"><span class="stat__num">${points}<small>分</small></span><span class="stat__label">本月积分</span></div>`;
+    }
+
     return `
       <section class="screen">
         ${topbar()}
         ${pageHead('CALENDAR · 日历', '打卡日历', '每一次打卡，都在这里留下一个格子。')}
-
-        <div class="calendar-today${todayEntry ? ' is-done' : ''}">
-          <span class="calendar-today__icon">${icon(todayEntry ? 'check' : 'calendar', 17, 2)}</span>
-          <div class="calendar-today__body">
-            <b>今天 · ${dateCN(today)} ${weekdayCN(today)}</b>
-            <span>${todayEntry ? '已经打过卡，今天也算数。' : '还没有打卡，今天也可以很简单。'}</span>
-          </div>
-          ${todayEntry
-            ? '<span class="calendar-today__badge">已打卡</span>'
-            : '<button type="button" class="btn btn--coral btn--small" data-action="checkin">去打卡</button>'}
-        </div>
+        ${filterChips}
+        ${todayStrip}
 
         <div class="monthbar">
           <div class="monthbar__now">
@@ -812,21 +1110,20 @@
           <div class="calendar-grid">${cells.join('')}</div>
           <div class="calendar-legend">
             <span class="legend">已打卡</span>
+            ${filterPlan ? '' : '<span class="legend partial">部分计划</span>'}
             <span class="legend today">今天</span>
             <span class="legend note">有记录</span>
           </div>
         </div>
 
-        <div class="month-stats">
-          <div class="stat"><span class="stat__num">${fullCount}<small>天</small></span><span class="stat__label">本月打卡</span></div>
-          <div class="stat"><span class="stat__num">${streak}<small>天</small></span><span class="stat__label">当前连续</span></div>
-          <div class="stat"><span class="stat__num">${points}<small>分</small></span><span class="stat__label">本月积分</span></div>
-        </div>
+        <div class="month-stats">${stats}</div>
 
         <div class="section">
-          ${sectionHead('这个月的打卡', `<span class="section-head__link">${fullCount} 次</span>`)}
+          ${sectionHead(filterPlan ? `${filterPlan.title} · 本月记录` : '这个月的打卡', `<span class="section-head__link">${filterPlan ? monthEntries.length : groupDays.length} 天</span>`)}
           <div class="entries">
-            ${monthEntries.map(entryCard).join('') || emptyEntries()}
+            ${filterPlan
+              ? (monthEntries.map(e => entryCard(e, filterPlan)).join('') || emptyEntries(filterPlan))
+              : (groupDays.map(day => daySummaryCard(day, groups[day])).join('') || emptyEntries(null))}
           </div>
         </div>
       </section>`;
@@ -910,36 +1207,55 @@
   }
 
   /* ---------- Plan ---------- */
+  function planChip(planArg) {
+    const status = getPlanStatus(planArg);
+    const active = plan().id === planArg.id;
+    return `
+      <button type="button" class="plan-chip${active ? ' is-active' : ''}" data-action="focus-plan" data-plan-id="${planArg.id}" aria-pressed="${active}">
+        <span class="plan-chip__dot is-${status}" aria-hidden="true"></span>
+        <span class="plan-chip__name">${esc(planArg.title)}</span>
+      </button>`;
+  }
+
   function renderPlan() {
-    const info = getPlanDayInfo();
-    const full = countPlanFullDays();
-    const streak = computeStreak();
+    const p = plan();
+    const info = getPlanDayInfo(p);
+    const status = getPlanStatus(p);
+    const full = countPlanFullDays(p.id);
+    const streak = computeStreak(p.id);
     const ratio = clamp(full / info.duration, 0, 1);
-    const next = nextMilestone(streak);
+    const next = nextMilestone(p, streak);
+    const planPoints = sum(planEntries(p.id), e => e.pointsEarned || 0);
+    const statusLabel = status === 'ended' ? '本期已结束' : status === 'draft' ? '待确认' : `进行中 · 第 ${info.dayNo} 天`;
     return `
       <section class="screen">
         ${topbar()}
-        ${pageHead('MY PLAN · 计划', '我的计划。', '可以调整节奏，不必推翻重来。', `<button type="button" class="icon-btn" data-action="edit-plan" aria-label="调整计划">${icon('edit', 17)}</button>`)}
+        ${pageHead('MY PLANS · 计划', '我的计划。', '多份计划可以同时进行，点上方切换查看。')}
+        <div class="plan-switcher" role="group" aria-label="切换计划">
+          ${state.plans.map(planChip).join('')}
+          <button type="button" class="plan-chip plan-chip--add" data-action="new-plan">${icon('plus', 12)} 新建</button>
+        </div>
+
         <section class="plan-hero">
           <div class="plan-hero__top">
-            <span class="plan-hero__theme">${esc(plan().theme || '日常')} · ${info.duration} DAYS</span>
-            <span class="status-chip${info.ended ? ' is-ended' : ''}">${info.ended ? '本期已结束' : `进行中 · 第 ${info.dayNo} 天`}</span>
+            <span class="plan-hero__theme">${esc(p.theme || '日常')} · ${info.duration} DAYS</span>
+            <span class="status-chip${status === 'ended' ? ' is-ended' : ''}">${statusLabel}</span>
           </div>
-          <h2 class="plan-hero__title">${esc(plan().title)}</h2>
-          <p class="plan-hero__tagline">${esc(plan().tagline)}</p>
+          <h2 class="plan-hero__title">${esc(p.title)}</h2>
+          <p class="plan-hero__tagline">${esc(p.tagline)}</p>
           <div class="plan-hero__nums">
             <div class="plan-num"><b>${full}<small style="font-size:11px;color:var(--muted)"> / ${info.duration}</small></b><span>已打卡</span></div>
             <div class="plan-num"><b>${streak}<small style="font-size:11px;color:var(--muted)"> 天</small></b><span>当前连续</span></div>
-            <div class="plan-num"><b>${totalEarned()}<small style="font-size:11px;color:var(--muted)"> 分</small></b><span>累计积分</span></div>
+            <div class="plan-num"><b>${planPoints}<small style="font-size:11px;color:var(--muted)"> 分</small></b><span>本期积分</span></div>
           </div>
           <div class="plan-hero__bar" aria-label="计划进度 ${full} / ${info.duration}"><i style="width:${(ratio * 100).toFixed(1)}%"></i></div>
-          <p class="plan-hero__tagline" style="margin-top:8px">${shortDate(plan().startDate)} — ${shortDate(info.endDate)} · ${info.ended ? '已结束' : '按自己的速度来'}</p>
+          <p class="plan-hero__tagline" style="margin-top:8px">${shortDate(p.startDate)} — ${shortDate(info.endDate)} · ${status === 'ended' ? '已结束' : '按自己的速度来'}</p>
         </section>
 
         <div class="section">
           ${sectionHead('每天的提醒', `<span class="section-head__link">一次打卡 +25 分</span>`)}
           <div class="soft-card rule-list">
-            ${plan().goals.map(g => `
+            ${p.goals.map(g => `
               <div class="rule-row">
                 <span class="rule-row__icon">${icon(g.icon || 'leaf', 16)}</span>
                 <div><div class="rule-row__title">${esc(g.title)}</div>${g.detail ? `<div class="rule-row__desc">${esc(g.detail)}</div>` : ''}</div>
@@ -950,8 +1266,8 @@
         <div class="section">
           ${sectionHead('阶段奖励', `<span class="section-head__link">连续达成</span>`)}
           <div class="timeline">
-            ${activeMilestones().map(m => {
-              const done = isMilestoneDone(m.day);
+            ${activeMilestones(p).map(m => {
+              const done = isMilestoneDone(m.day, p);
               const current = !done && next && next.day === m.day;
               return `
                 <div class="timeline-item${done ? ' is-done' : ''}${current ? ' is-current' : ''}">
@@ -969,9 +1285,9 @@
         <div class="section">
           ${sectionHead('积分怎么来')}
           <div class="soft-card info-card">
-            <div class="info-row">${icon('check', 14)}<span>每天打卡一次 <b>+25 分</b>，不再逐项勾选。</span></div>
-            <div class="info-row">${icon('spark', 14)}<span>连续第 ${activeMilestones().map(m => m.day).join(' / ')} 天，会收到阶段庆祝和额外积分。</span></div>
-            <div class="info-row">${icon('gift', 14)}<span>积分可以兑换心愿，兑换不会影响打卡记录。</span></div>
+            <div class="info-row">${icon('check', 14)}<span>每个计划每天打卡一次 <b>+25 分</b>，积分在所有计划间共用。</span></div>
+            <div class="info-row">${icon('spark', 14)}<span>每个计划连续第 ${activeMilestones(p).map(m => m.day).join(' / ')} 天，会收到阶段庆祝和额外积分。</span></div>
+            <div class="info-row">${icon('gift', 14)}<span>积分可以兑换心愿，兑换不会影响任何计划的记录。</span></div>
           </div>
         </div>
 
@@ -979,13 +1295,14 @@
           <button type="button" class="btn btn--primary" data-action="edit-plan">${icon('edit', 15)} 调整计划</button>
           <button type="button" class="btn btn--ghost" data-action="go" data-screen="rewards">${icon('gift', 15)} 我的奖励</button>
         </div>
-        ${info.ended ? `<button type="button" class="btn btn--dark btn--block" style="margin-top:8px" data-action="rotate-plan">${icon('refresh', 15)} 再来一期</button>` : ''}
+        ${status === 'active' ? `<button type="button" class="btn btn--quiet btn--block" style="margin-top:6px" data-action="end-plan" data-plan-id="${p.id}">结束这一期</button>` : ''}
+        ${status === 'ended' ? `<button type="button" class="btn btn--dark btn--block" style="margin-top:8px" data-action="rotate-plan" data-plan-id="${p.id}">${icon('refresh', 15)} 再来一期</button>` : ''}
 
         <div class="health-card">
           <div class="health-card__title">${icon('shield', 13)} 温和提醒</div>
-          <p>这是一份日常饮食记录计划，不替代营养或医疗建议。不要长期低于基础代谢，也不要因为一次破例而惩罚自己。如有慢性病、孕期或进食障碍史，请先咨询专业人士。</p>
+          <p>这是一份日常记录计划，不替代营养或医疗建议。不要长期低于基础代谢，也不要因为一次破例而惩罚自己。如有慢性病、孕期或进食障碍史，请先咨询专业人士。</p>
         </div>
-        <p class="footer-note">计划与记录只保存在这台设备的浏览器里。<br>清除浏览器数据会一并清空，请偶尔回来看望它们。 · 小满 v1.1</p>
+        <p class="footer-note">${state.plans.length} 份计划 · 记录只保存在这台设备的浏览器里。<br>清除浏览器数据会一并清空，请偶尔回来看望它们。 · 小满 v1.3</p>
       </section>`;
   }
 
@@ -1004,7 +1321,7 @@
 
         <p class="onboarding__kicker">HELLO, DAY ONE</p>
         <h1 class="onboarding__title">先照顾好，<br><em>今天的自己</em>。</h1>
-        <p class="onboarding__intro">根据你想调整的饮食习惯，我拟了一份 ${p.duration} 天计划。每天只需打一次卡，不逐项考核；把注意力放回每一餐就好。</p>
+        <p class="onboarding__intro">根据你想调整的饮食习惯，我拟了一份 ${p.duration} 天计划。每天只需打一次卡，不逐项考核；把注意力放回每一餐就好。之后还可以添加早睡、阅读、运动等计划，同时进行。</p>
 
         <article class="proposal">
           <header class="proposal__head">
@@ -1055,7 +1372,7 @@
             <button type="button" class="btn btn--primary" data-action="start-plan">就用这份计划 ${icon('arrowRight', 15)}</button>
             <button type="button" class="btn btn--ghost" data-action="edit-plan">先调整</button>
           </div>
-          <p class="cta-dock__note">确认后从今天开始，共 ${p.duration} 天 · 开始后仍可调整规则</p>
+          <p class="cta-dock__note">确认后从今天开始，共 ${p.duration} 天 · 之后可继续添加其他计划</p>
         </div>
       </section>`;
   }
@@ -1150,6 +1467,7 @@
     if (!celebrationRoot.innerHTML) document.body.classList.remove('sheet-open');
     planEditor = null;
     rewardDraft = null;
+    newPlanDraft = null;
     if (restoreFocus && lastFocused && typeof lastFocused.focus === 'function') {
       try { lastFocused.focus({ preventScroll: true }); } catch (_) { /* noop */ }
     }
@@ -1167,45 +1485,57 @@
       </div>`;
   }
 
-  function openUndoSheet() {
+  function openUndoSheet(planId) {
+    const p = getPlan(planId);
+    const entry = getEntry(p.id);
+    if (!entry) { toast('今天还没有这个计划的打卡。'); return; }
     openSheet(`
       <div class="confirm-center">
         <div class="confirm-illustration" style="color:var(--coral);background:var(--coral-soft)">${icon('refresh', 24)}</div>
-        <h2 class="sheet__title">修改今天的打卡？</h2>
-        <p class="sheet__sub" style="margin:7px auto 0">今天获得的积分和阶段奖励会一起撤回，并恢复成打卡前的样子。已经兑换的奖励不受影响。</p>
+        <h2 class="sheet__title">撤回「${esc(p.title)}」？</h2>
+        <p class="sheet__sub" style="margin:7px auto 0">这个计划今天获得的 ${entry.pointsEarned} 积分和阶段奖励会一起撤回。其他计划的打卡和共享记录不受影响。</p>
       </div>
       <div class="sheet__actions">
         <button type="button" class="btn btn--ghost" data-close>先不改</button>
-        <button type="button" class="btn btn--coral" data-action="confirm-undo">撤回今天的打卡</button>
+        <button type="button" class="btn btn--coral" data-action="confirm-undo" data-plan-id="${p.id}">撤回这次打卡</button>
       </div>`);
   }
 
   function openDayDetail(date) {
-    const entry = state.entries[date];
-    if (!entry) return;
-    const goals = entry.snapshot || [];
-    const mood = moodOf(entry.mood);
+    const items = state.plans
+      .map(p => ({ plan: p, entry: getEntry(p.id, date) }))
+      .filter(item => item.entry);
+    if (!items.length) return;
+    const journal = state.journals[date] || {};
+    const mood = moodOf(journal.mood || items[0].entry.mood);
+    const points = sum(items, item => item.entry.pointsEarned || 0);
+    const note = journal.note || items[0].entry.note || '';
+    const photo = journal.photo || items[0].entry.photo || '';
     openSheet(`
       <div class="sheet__head" style="margin-bottom:12px">
         <div>
           <div class="day-detail__date">${dateFullCN(date)} · ${weekdayCN(date)}</div>
-          <h2 class="day-detail__title">${entry.completed ? '已打卡' : '当天记录'}</h2>
+          <h2 class="day-detail__title">${items.length > 1 ? `${items.length} 个计划已打卡` : '已打卡'}</h2>
           ${mood ? `<span class="day-detail__mood">${mood.emoji} ${mood.label}</span>` : ''}
         </div>
         <button type="button" class="icon-btn" data-close aria-label="关闭">${icon('close', 16)}</button>
       </div>
-      <div class="day-detail__goals">
-        ${goals.map(g => `
-          <div class="day-detail__goal${entry.results[g.id] ? ' is-done' : ''}">
-            <span class="goal__check">${icon('check', 12, 2.2)}</span>
-            <span>${esc(g.title)}</span>
+      <div class="day-detail__plans">
+        ${items.map(({ plan: p, entry }) => `
+          <div class="day-detail__plan">
+            <span class="day-detail__plan-icon">${icon(p.icon || 'leaf', 15)}</span>
+            <div class="day-detail__plan-body">
+              <b>${esc(p.title)}</b>
+              <span>第 ${getPlanDayInfo(p, date).dayNo} 天 · ${entry.completed ? '已完成' : '部分记录'}</span>
+            </div>
+            <span class="day-detail__plan-points">+${entry.pointsEarned || 0}</span>
           </div>`).join('')}
       </div>
-      ${entry.photo ? `<div class="day-detail__photo"><img src="${entry.photo}" alt="${dateCN(date)}的照片"></div>` : ''}
-      <div class="day-detail__note${entry.note ? '' : ' is-empty'}">${entry.note ? esc(entry.note) : '这天没有留下文字。'}</div>
+      ${photo ? `<div class="day-detail__photo"><img src="${photo}" alt="${dateCN(date)}的照片"></div>` : ''}
+      <div class="day-detail__note${note ? '' : ' is-empty'}">${note ? esc(note) : '这天没有留下文字。'}</div>
       <div class="day-detail__foot">
-        <span>${entry.completed ? '这一天完成了打卡' : '仍然值得记住的一天'}</span>
-        <b>+${entry.pointsEarned || 0} 积分</b>
+        <span>${items.length > 1 ? `${items.length} 个计划，同一天完成` : '这一天完成了打卡'}</span>
+        <b>+${points} 积分</b>
       </div>
       <div class="sheet__actions" style="margin-top:14px">
         <button type="button" class="btn btn--ghost" data-close>收好这一天</button>
@@ -1223,9 +1553,10 @@
   }
 
   function renderPlanEditor() {
-    const editingActive = plan().status === 'active';
+    const editingActive = plan().status !== 'draft';
+    const editingEnded = getPlanStatus(plan()) === 'ended';
     openSheet(`
-      ${sheetHead('EDIT PLAN · 调整', '把计划改成你的。', editingActive ? '今天尚未打卡时，新规则会用于今天；已保存的记录不会改变。' : '确认之前，怎么改都可以。')}
+      ${sheetHead('EDIT PLAN · 调整', '把计划改成你的。', editingEnded ? '本期已经结束，修改规则不会改变已有记录；如需新周期请使用「再来一期」。' : editingActive ? '今天尚未打卡时，新规则会用于今天；已保存的记录不会改变。' : '确认之前，怎么改都可以。')}
       <div class="form-field">
         <label class="form-label" for="planTitle">计划名称</label>
         <input class="input" id="planTitle" data-editor-field="title" maxlength="18" value="${esc(planEditor.title)}" placeholder="给这段日子起个名字">
@@ -1233,7 +1564,7 @@
       ${editingActive ? `
         <div class="form-field">
           <span class="form-label">计划周期</span>
-          <div class="soft-card" style="padding:11px 13px;font-size:11px;color:var(--ink-soft)">${planEditor.duration} 天 · 从 ${dateCN(plan().startDate)} 开始，修改周期请在本期结束后重新开始。</div>
+          <div class="soft-card" style="padding:11px 13px;font-size:11px;color:var(--ink-soft)">${planEditor.duration} 天 · 从 ${dateCN(plan().startDate)} 开始，${editingEnded ? '本期已结束；新周期请使用「再来一期」' : '修改周期请在本期结束后重新开始'}。</div>
         </div>` : `
         <div class="form-field">
           <span class="form-label">计划周期</span>
@@ -1423,25 +1754,27 @@
   }
 
   /* ---------- Check-in ---------- */
-  function doCheckIn() {
+  function doCheckIn(planId) {
+    const p = getPlan(planId);
     const date = todayKey();
-    if (state.entries[date]) { toast('今天已经打过卡了。'); return; }
-    const goals = makeEntrySnapshot(plan().goals);
-    const draft = getDraft(date);
+    if (getEntry(p.id, date)) { toast(`今天已经为「${p.title}」打过卡了。`); return; }
+    const goals = makeEntrySnapshot(p.goals);
+    const journal = getJournal(date);
     const results = Object.fromEntries(goals.map(g => [g.id, true]));
-    const dailyPoints = possibleDailyPoints(goals);
-    const info = getPlanDayInfo(date);
+    const dailyPoints = possibleDailyPoints();
+    const info = getPlanDayInfo(p, date);
     let bonus = 0;
     let milestone = null;
 
     const entry = {
       date,
+      planId: p.id,
       snapshot: goals,
       results,
       completed: true,
-      mood: draft.mood || '',
-      note: String(draft.note || '').slice(0, MAX_NOTE),
-      photo: draft.photo || '',
+      mood: journal.mood || '',
+      note: String(journal.note || '').slice(0, MAX_NOTE),
+      photo: journal.photo || '',
       dailyPoints,
       bonusPoints: 0,
       pointsEarned: dailyPoints,
@@ -1449,55 +1782,57 @@
       checkedAt: new Date().toISOString()
     };
 
-    const streakAfter = computeStreakWith(entry);
-    const candidate = activeMilestones().find(m => m.day === streakAfter && !isMilestoneDone(m.day));
+    const streakAfter = computeStreakAfter(p, entry);
+    const candidate = activeMilestones(p).find(m => m.day === streakAfter && !isMilestoneDone(m.day, p));
     if (candidate) {
       milestone = candidate;
       bonus = Number(candidate.bonus) || 0;
-      plan().celebrated.push({ day: candidate.day, date });
+      p.celebrated.push({ day: candidate.day, date });
     }
 
     entry.bonusPoints = bonus;
     entry.pointsEarned = dailyPoints + bonus;
-    state.entries[date] = entry;
+    getPlanEntries(p.id)[date] = entry;
 
     state.ledger.push({
       id: uid('daily'),
+      planId: p.id,
       date,
       sourceDate: date,
       type: 'daily',
       delta: dailyPoints,
-      label: `完成第 ${info.dayNo} 天打卡`,
+      label: `完成 ${p.title} 第 ${info.dayNo} 天`,
       createdAt: new Date().toISOString()
     });
     if (bonus > 0) {
       state.ledger.push({
         id: uid('milestone'),
+        planId: p.id,
         date,
         sourceDate: date,
         type: 'milestone',
         delta: bonus,
-        label: `阶段奖励 · ${milestone.title}`,
+        label: `阶段奖励 · ${p.title}`,
         createdAt: new Date().toISOString()
       });
     }
 
-    delete state.drafts[date];
     if (state.ui.screen === 'history') {
       state.ui.calYear = new Date().getFullYear();
       state.ui.calMonth = new Date().getMonth();
     }
     saveState();
     render();
-    setTimeout(() => showCelebration({ entry, milestone, streak: computeStreak(), info }), 140);
+    setTimeout(() => showCelebration({ plan: p, entry, milestone, streak: computeStreak(p.id), info }), 140);
   }
 
-  function computeStreakWith(entry) {
+  function computeStreakAfter(planArg, entry) {
+    const entries = getPlanEntries(planArg.id);
     let cursor = entry.date;
     let count = 0;
-    const virtual = { ...state.entries, [entry.date]: entry };
+    const virtual = { ...entries, [entry.date]: entry };
     if (!virtual[cursor] || !virtual[cursor].completed) cursor = addDays(cursor, -1);
-    while (virtual[cursor] && virtual[cursor].completed && dayNumber(cursor) >= dayNumber(plan().startDate)) {
+    while (virtual[cursor] && virtual[cursor].completed && dayNumber(cursor) >= dayNumber(planArg.startDate)) {
       count += 1;
       cursor = addDays(cursor, -1);
       if (count > 3660) break;
@@ -1505,32 +1840,27 @@
     return count;
   }
 
-  function undoCheckIn() {
+  function undoCheckIn(planId) {
+    const p = getPlan(planId);
     const date = todayKey();
-    const entry = state.entries[date];
-    if (!entry) { toast('今天还没有打卡。'); return; }
-    const earnedToday = sum(state.ledger.filter(t => t.sourceDate === date && t.delta > 0), t => t.delta);
+    const entry = getEntry(p.id, date);
+    if (!entry) { toast('今天还没有这个计划的打卡。'); return; }
+    const earnedToday = sum(state.ledger.filter(t => t.planId === p.id && t.sourceDate === date && t.delta > 0), t => t.delta);
     if (balance() - earnedToday < 0) {
       toast('今天获得的积分已经用于兑换，暂时不能撤回。');
       return;
     }
-    state.ledger = state.ledger.filter(t => !(t.sourceDate === date && t.delta > 0));
-    plan().celebrated = plan().celebrated.filter(c => c.date !== date);
-    state.drafts[date] = {
-      checked: {},
-      mood: entry.mood || '',
-      note: entry.note || '',
-      photo: entry.photo || ''
-    };
-    delete state.entries[date];
+    state.ledger = state.ledger.filter(t => !(t.planId === p.id && t.sourceDate === date && t.delta > 0));
+    p.celebrated = p.celebrated.filter(c => c.date !== date);
+    delete getPlanEntries(p.id)[date];
     saveState();
     closeSheet();
     render();
-    toast('已撤销今天的打卡，可以重新记录。');
+    toast(`已撤回「${p.title}」今天的打卡。`);
   }
 
   /* ---------- Celebration ---------- */
-  function showCelebration({ entry, milestone, streak, info }) {
+  function showCelebration({ plan: planArg, entry, milestone, streak, info }) {
     hideToast();
     const day = String(info.dayNo).padStart(2, '0');
     const copy = milestone
@@ -1548,7 +1878,7 @@
         <div class="celebration__grain" aria-hidden="true"></div>
         <canvas id="confettiCanvas" aria-hidden="true"></canvas>
         <div class="celebration__inner" tabindex="-1">
-          <div class="celebration__eyebrow">${icon('spark', 12)} 小满 · 今日达成</div>
+          <div class="celebration__eyebrow">${icon('spark', 12)} ${esc(planArg.title)} · 今日达成</div>
           <div class="celebration__sun">
             <div class="celebration__day"><small>DAY</small><b>${day}</b></div>
           </div>
@@ -1662,25 +1992,20 @@
           break;
         }
         case 'checkin':
-          doCheckIn();
+          doCheckIn(actionEl.dataset.planId);
           break;
         case 'undo-checkin':
-          openUndoSheet();
+          openUndoSheet(actionEl.dataset.planId);
           break;
         case 'confirm-undo':
-          undoCheckIn();
+          undoCheckIn(actionEl.dataset.planId);
           break;
         case 'mood': {
-          if (isDraft()) return;
           const mood = actionEl.dataset.mood;
-          const date = todayKey();
-          const entry = state.entries[date];
-          const draft = getDraft(date);
-          if (entry) entry.mood = entry.mood === mood ? '' : mood;
-          else draft.mood = draft.mood === mood ? '' : mood;
-          const selected = entry ? entry.mood : draft.mood;
+          const journal = getJournal();
+          journal.mood = journal.mood === mood ? '' : mood;
           $$('.mood', actionEl.parentElement).forEach(btn => {
-            const on = btn.dataset.mood === selected;
+            const on = btn.dataset.mood === journal.mood;
             btn.classList.toggle('is-selected', on);
             btn.setAttribute('aria-pressed', String(on));
           });
@@ -1688,10 +2013,7 @@
           break;
         }
         case 'remove-photo': {
-          const date = todayKey();
-          const entry = state.entries[date];
-          if (entry) entry.photo = '';
-          else getDraft(date).photo = '';
+          getJournal().photo = '';
           saveState();
           render();
           toast('照片已移除。');
@@ -1740,8 +2062,40 @@
           saveReward();
           break;
         case 'edit-plan':
-          if (!isDraft() && !state.plan) return;
           openPlanEditor();
+          break;
+        case 'focus-plan':
+          state.ui.planFocusId = actionEl.dataset.planId;
+          state.ui.screen = 'plan';
+          if (location.hash === '#plan') render({ scrollTop: true });
+          else location.hash = 'plan';
+          break;
+        case 'calendar-filter':
+          state.ui.calPlanFilter = actionEl.dataset.filter || 'all';
+          render();
+          break;
+        case 'new-plan':
+          openNewPlanSheet();
+          break;
+        case 'pick-template':
+          if (!newPlanDraft) break;
+          newPlanDraft.template = actionEl.dataset.template;
+          newPlanDraft.title = PLAN_TEMPLATES[newPlanDraft.template]?.title || '我的一段计划';
+          renderNewPlanSheet();
+          break;
+        case 'set-new-duration':
+          if (!newPlanDraft) break;
+          newPlanDraft.duration = Number(actionEl.dataset.days) || 14;
+          renderNewPlanSheet();
+          break;
+        case 'save-new-plan':
+          saveNewPlan();
+          break;
+        case 'end-plan':
+          openEndPlanSheet(actionEl.dataset.planId);
+          break;
+        case 'confirm-end':
+          endPlan(actionEl.dataset.planId);
           break;
         case 'set-duration':
           if (!planEditor) break;
@@ -1770,11 +2124,12 @@
           break;
         case 'start-plan': {
           if (!isDraft()) break;
-          state.plan.status = 'active';
-          state.plan.startDate = todayKey();
-          state.plan.celebrated = [];
-          state.plan.updatedAt = new Date().toISOString();
-          state.drafts = {};
+          const initial = plan();
+          initial.status = 'active';
+          initial.startDate = todayKey();
+          initial.celebrated = [];
+          initial.updatedAt = new Date().toISOString();
+          state.ui.planFocusId = initial.id;
           saveState();
           state.ui.screen = 'today';
           try { history.replaceState(null, '', '#today'); } catch (_) { location.hash = 'today'; }
@@ -1783,22 +2138,11 @@
           break;
         }
         case 'rotate-plan':
-          openRotatePlanSheet();
+          openRotatePlanSheet(actionEl.dataset.planId);
           break;
-        case 'confirm-rotate': {
-          state.plan.status = 'active';
-          state.plan.startDate = todayKey();
-          state.plan.celebrated = [];
-          state.plan.updatedAt = new Date().toISOString();
-          state.drafts = {};
-          saveState();
-          closeSheet();
-          state.ui.screen = 'today';
-          try { history.replaceState(null, '', '#today'); } catch (_) { location.hash = 'today'; }
-          render({ scrollTop: true });
-          toast('新一期开始了。按自己的速度来。', 2800);
+        case 'confirm-rotate':
+          rotatePlan(actionEl.dataset.planId);
           break;
-        }
         case 'close-celebration':
           closeCelebration();
           break;
@@ -1810,15 +2154,8 @@
     document.addEventListener('input', event => {
       const target = event.target;
       if (target.matches('[data-note-input]')) {
-        const date = todayKey();
         const value = target.value.slice(0, MAX_NOTE);
-        const entry = state.entries[date];
-        if (entry) {
-          entry.note = value;
-          entry.updatedAt = new Date().toISOString();
-        } else {
-          getDraft(date).note = value;
-        }
+        getJournal().note = value;
         const count = $('#noteCount');
         if (count) count.textContent = `${value.length}/${MAX_NOTE}`;
         saveSoon();
@@ -1839,6 +2176,10 @@
         } else {
           goal[target.dataset.goalField] = target.value;
         }
+        return;
+      }
+      if (target.matches('[data-new-field]') && newPlanDraft) {
+        newPlanDraft[target.dataset.newField] = target.value;
         return;
       }
       if (target.matches('[data-reward-field]') && rewardDraft) {
@@ -1882,17 +2223,128 @@
   }
 
 
-  function openRotatePlanSheet() {
+  function openRotatePlanSheet(planId) {
+    const p = getPlan(planId);
     openSheet(`
       <div class="confirm-center">
         <div class="confirm-illustration">${icon('refresh', 24)}</div>
         <h2 class="sheet__title">再来一期？</h2>
-        <p class="sheet__sub" style="margin:7px auto 0">沿用「${esc(plan().title)}」，从今天重新开始 ${plan().duration} 天。历史记录、积分和已兑换的奖励都会保留。</p>
+        <p class="sheet__sub" style="margin:7px auto 0">会新建一份「${esc(p.title)}」，从今天开始 ${p.duration} 天；原来这一期的记录、积分和奖励都会保留。</p>
       </div>
       <div class="sheet__actions">
         <button type="button" class="btn btn--ghost" data-close>先不了</button>
-        <button type="button" class="btn btn--primary" data-action="confirm-rotate">从今天开始</button>
+        <button type="button" class="btn btn--primary" data-action="confirm-rotate" data-plan-id="${p.id}">从今天开始</button>
       </div>`);
+  }
+
+  function rotatePlan(planId) {
+    const old = getPlan(planId);
+    const fresh = createPlanFromTemplate(old.template || 'custom', {
+      status: 'active',
+      startDate: todayKey(),
+      duration: old.duration,
+      title: old.title,
+      theme: old.theme,
+      tagline: old.tagline,
+      icon: old.icon,
+      goals: old.goals.map(g => ({ ...g }))
+    });
+    state.plans.push(fresh);
+    state.ui.planFocusId = fresh.id;
+    state.ui.calPlanFilter = 'all';
+    saveState();
+    closeSheet();
+    state.ui.screen = 'today';
+    try { history.replaceState(null, '', '#today'); } catch (_) { location.hash = 'today'; }
+    render({ scrollTop: true });
+    toast('新一期开始了。按自己的速度来。', 2800);
+  }
+
+  function openEndPlanSheet(planId) {
+    const p = getPlan(planId);
+    openSheet(`
+      <div class="confirm-center">
+        <div class="confirm-illustration" style="color:var(--coral);background:var(--coral-soft)">${icon('flag', 24)}</div>
+        <h2 class="sheet__title">结束「${esc(p.title)}」？</h2>
+        <p class="sheet__sub" style="margin:7px auto 0">结束后，它不会再出现在今天；所有记录、连续数据和已获得的积分都会保留。以后可以从计划页再来一期。</p>
+      </div>
+      <div class="sheet__actions">
+        <button type="button" class="btn btn--ghost" data-close>继续坚持</button>
+        <button type="button" class="btn btn--coral" data-action="confirm-end" data-plan-id="${p.id}">结束这一期</button>
+      </div>`);
+  }
+
+  function endPlan(planId) {
+    const p = getPlan(planId);
+    p.status = 'ended';
+    p.endedAt = new Date().toISOString();
+    p.updatedAt = new Date().toISOString();
+    saveState();
+    closeSheet();
+    render();
+    toast(`「${p.title}」已结束，记录都还在。`);
+  }
+
+  function openNewPlanSheet() {
+    newPlanDraft = {
+      template: 'diet',
+      title: PLAN_TEMPLATES.diet.title,
+      duration: 14
+    };
+    renderNewPlanSheet();
+  }
+
+  function renderNewPlanSheet() {
+    const selectedTemplate = PLAN_TEMPLATES[newPlanDraft.template] || PLAN_TEMPLATES.diet;
+    openSheet(`
+      ${sheetHead('NEW PLAN · 新计划', '再加一件想做的事。', '多份计划会同时出现在今日，每个计划各自打卡、各自连续。')}
+      <div class="form-field">
+        <span class="form-label">选择模板</span>
+        <div class="template-grid">
+          ${Object.entries(PLAN_TEMPLATES).map(([key, template]) => `
+            <button type="button" class="template-option${newPlanDraft.template === key ? ' is-selected' : ''}" data-action="pick-template" data-template="${key}" aria-pressed="${newPlanDraft.template === key}">
+              <span class="template-option__icon">${icon(template.icon || 'leaf', 17)}</span>
+              <span class="template-option__name">${esc(template.title.replace('计划', ''))}</span>
+              <span class="template-option__theme">${esc(template.theme)}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="newPlanTitle">计划名称</label>
+        <input class="input" id="newPlanTitle" data-new-field="title" maxlength="18" value="${esc(newPlanDraft.title)}" placeholder="给这段日子起个名字">
+      </div>
+      <div class="form-field">
+        <span class="form-label">计划周期</span>
+        <div class="segmented" role="group" aria-label="计划周期">
+          ${[7, 14, 21].map(d => `<button type="button" class="${Number(newPlanDraft.duration) === d ? 'is-active' : ''}" data-action="set-new-duration" data-days="${d}">${d} 天</button>`).join('')}
+        </div>
+      </div>
+      <p class="form-help">创建后从今天开始，规则可以在计划页继续调整。${selectedTemplate.goals.length} 条每日提醒会一起带过来。</p>
+      <div class="sheet__actions">
+        <button type="button" class="btn btn--ghost" data-close>取消</button>
+        <button type="button" class="btn btn--primary" data-action="save-new-plan">创建并开始</button>
+      </div>`);
+  }
+
+  function saveNewPlan() {
+    if (!newPlanDraft) return;
+    const title = String(newPlanDraft.title || '').trim();
+    if (!title) { toast('给计划起个名字吧。'); return; }
+    const created = createPlanFromTemplate(newPlanDraft.template, {
+      status: 'active',
+      startDate: todayKey(),
+      duration: Number(newPlanDraft.duration) || 14,
+      title
+    });
+    state.plans.push(created);
+    state.ui.planFocusId = created.id;
+    state.ui.calPlanFilter = 'all';
+    saveState();
+    closeSheet();
+    state.ui.screen = 'plan';
+    try { history.replaceState(null, '', '#plan'); } catch (_) { location.hash = 'plan'; }
+    render({ scrollTop: true });
+    toast(`「${created.title}」已创建，从今天开始。`, 2800);
   }
 
   async function handlePhoto(file) {
@@ -1902,17 +2354,10 @@
       const data = await compressImage(file);
       if (!data) throw new Error('compress failed');
       if (data.length > 520000) { toast('这张照片有点大，换一张试试。'); return; }
-      const date = todayKey();
-      const entry = state.entries[date];
-      if (entry) {
-        entry.photo = data;
-        entry.updatedAt = new Date().toISOString();
-      } else {
-        getDraft(date).photo = data;
-      }
+      const journal = getJournal();
+      journal.photo = data;
       if (!saveState()) {
-        if (entry) entry.photo = '';
-        else getDraft(date).photo = '';
+        journal.photo = '';
         return;
       }
       render();
@@ -1965,6 +2410,10 @@
 
   /* ---------- Init ---------- */
   function init() {
+    const focused = state.plans.find(p => p.status === 'active' && getPlanDayInfo(p).ended === false)
+      || state.plans[0];
+    state.ui.planFocusId = focused.id;
+    state.ui.calPlanFilter = 'all';
     if (existing) {
       state.ui.screen = isDraft() ? 'today' : screenFromHash();
     } else {
@@ -1975,6 +2424,7 @@
         if (location.hash !== `#${state.ui.screen}`) history.replaceState(null, '', `#${state.ui.screen}`);
       } catch (_) { /* noop */ }
     }
+    if (existing) saveState();
     bindGlobalEvents();
     render();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
