@@ -1,5 +1,5 @@
 /* 小满 · 离线缓存 */
-const CACHE = 'xiaoman-v10';
+const CACHE = 'xiaoman-v11';
 const ASSETS = [
   './',
   './index.html',

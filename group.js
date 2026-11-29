@@ -995,11 +995,6 @@
 
   if (configured) initialize();
 
-  if (AUTH_RETURN) {
-    setTimeout(() => {
-      if (location.hash !== '#group') location.hash = 'group';
-    }, 250);
-  }
 
   window.XiaomanGroup = {
     mount(element) {
