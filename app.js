@@ -117,6 +117,7 @@
     spa: '<path d="M12 21c0-5 3-9 8-10-1 5-3.5 8-8 10ZM12 21c0-5-3-9-8-10 1 5 3.5 8 8 10Z"/><path d="M12 21c-2.5-3.5-2.5-7.5 0-12 2.5 4.5 2.5 8.5 0 12Z"/>',
     trash: '<path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-.7 4.5"/><path d="M20 4v7h-7"/>',
+    users: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3.2 2.4-5.5 5.5-5.5s5.5 2.3 5.5 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M17 14.8c2.2.5 3.7 2.4 3.7 4.9"/>',
     lock: '<rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
     sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
     flag: '<path d="M5 21V4M5 4h11l-1.8 3.5L16 11H5"/>'
@@ -1377,11 +1378,22 @@
       </section>`;
   }
 
+  function renderGroupScreen() {
+    return `
+      <section class="screen group-screen">
+        ${topbar()}
+        <div id="groupApp" class="group-app">
+          <div class="group-loading">${icon('users', 24)}<span>正在准备小组…</span></div>
+        </div>
+      </section>`;
+  }
+
   /* ---------- Tabbar / routing ---------- */
   function renderTabbar() {
     const tabs = [
       { id: 'today', label: '今日', icon: 'home' },
       { id: 'history', label: '日历', icon: 'calendar' },
+      { id: 'group', label: '小组', icon: 'users' },
       { id: 'rewards', label: '奖励', icon: 'gift' },
       { id: 'plan', label: '计划', icon: 'list' }
     ];
@@ -1394,7 +1406,7 @@
   }
 
   function validScreen(value) {
-    return ['today', 'history', 'rewards', 'plan'].includes(value) ? value : 'today';
+    return ['today', 'history', 'group', 'rewards', 'plan'].includes(value) ? value : 'today';
   }
 
   function screenFromHash() {
@@ -1407,11 +1419,16 @@
     } else {
       const screen = state.ui.screen;
       if (screen === 'history') appMain.innerHTML = renderHistory();
+      else if (screen === 'group') appMain.innerHTML = renderGroupScreen();
       else if (screen === 'rewards') appMain.innerHTML = renderRewards();
       else if (screen === 'plan') appMain.innerHTML = renderPlan();
       else appMain.innerHTML = renderToday();
     }
     renderTabbar();
+    if (!isDraft() && state.ui.screen === 'group') {
+      const mount = document.getElementById('groupApp');
+      if (mount && window.XiaomanGroup) window.XiaomanGroup.mount(mount);
+    }
     if (options.scrollTop) window.scrollTo({ top: 0, behavior: 'auto' });
   }
 

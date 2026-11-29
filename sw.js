@@ -1,10 +1,13 @@
 /* 小满 · 离线缓存 */
-const CACHE = 'xiaoman-v5';
+const CACHE = 'xiaoman-v7';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './group.js',
+  './config.js',
+  './vendor/supabase.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
