@@ -39,6 +39,7 @@
 
   const state = {
     initialized: false,
+    initializing: false,
     loading: false,
     busy: false,
     session: null,
@@ -763,6 +764,8 @@
 
   /* ---------- Init ---------- */
   async function initialize() {
+    if (state.initialized || state.initializing) return;
+    state.initializing = true;
     if (!configured) {
       state.initialized = true;
       render();
@@ -807,9 +810,12 @@
         }
       });
     }
+    state.initializing = false;
     state.initialized = true;
     render();
   }
+
+  if (configured) initialize();
 
   if (AUTH_RETURN) {
     setTimeout(() => {
