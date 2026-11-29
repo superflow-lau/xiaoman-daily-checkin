@@ -51,9 +51,10 @@
     nudges: [],
     error: '',
     formError: '',
+    authError: '',
     authMessage: '',
     mode: 'create',
-    inviteCode: new URLSearchParams(location.search).get('invite') || '',
+    inviteCode: (new URLSearchParams(location.search).get('invite') || '').replace(/\D/g, '').slice(0, 6),
     form: {},
     today: ''
   };
@@ -62,7 +63,7 @@
     state.mode = 'join';
     try { localStorage.setItem('xiaoman.group.invite', state.inviteCode); } catch (_) { /* noop */ }
   } else {
-    try { state.inviteCode = localStorage.getItem('xiaoman.group.invite') || ''; } catch (_) { state.inviteCode = ''; }
+    try { state.inviteCode = (localStorage.getItem('xiaoman.group.invite') || '').replace(/\D/g, '').slice(0, 6); } catch (_) { state.inviteCode = ''; }
     if (state.inviteCode) state.mode = 'join';
   }
 
@@ -92,7 +93,7 @@
     return `${d.getMonth() + 1}月${d.getDate()}日`;
   }
   function emailPrefix(email = '') {
-    return (email.split('@')[0] || '小满成员').slice(0, 16);
+    return (email.split('@')[0] || '小满同学').slice(0, 16);
   }
   function avatarColor(id = '') {
     const colors = ['#285345', '#d86c4b', '#d5a344', '#6e8b74', '#7d6a8f', '#3f7180'];
@@ -238,7 +239,7 @@
       return;
     }
     if (!state.session) {
-      setRootContent(renderAuth());
+      setRootContent(state.authError ? renderAuth() : renderLoading());
       return;
     }
     if (state.loading) {
@@ -303,43 +304,36 @@
   function renderJoinOrCreate() {
     const nickname = state.profile?.display_name || emailPrefix(state.session?.user?.email);
     const f = state.form;
-    const createActive = state.mode !== 'join';
+    const code = f.code || state.inviteCode || '';
     return `
-      ${pageHead('GROUP · 小组', `你好，${esc(nickname)}。`, '创建一个小组，或者用邀请码加入朋友。')}
-      <div class="group-mode-switch" role="tablist" aria-label="小组操作">
-        <button type="button" class="${createActive ? 'is-active' : ''}" data-group-action="mode" data-mode="create" role="tab" aria-selected="${createActive}">创建小组</button>
-        <button type="button" class="${!createActive ? 'is-active' : ''}" data-group-action="mode" data-mode="join" role="tab" aria-selected="${!createActive}">加入小组</button>
-      </div>
-      ${createActive ? `
+      ${pageHead('GROUP · 小组', '输入一个码，<br>一起开始。', '新建小组，生成 6 位数字码；朋友输入同一个码就能加入。')}
+      <form class="soft-card group-setup-card group-code-card" data-group-form="join">
+        <label class="group-field"><span>你的昵称</span><input class="input" id="groupNickname" name="nickname" maxlength="24" value="${esc(f.nickname || nickname)}" placeholder="小满同学" required></label>
         ${state.formError ? `<div class="group-error-inline">${esc(state.formError)}</div>` : ''}
-        <form class="soft-card group-setup-card" data-group-form="create">
+        <div class="group-create-block">
           <div class="group-card-heading">
             <span class="group-icon-chip">${icon('plus', 16)}</span>
-            <div><h3>新建一个小组</h3><p>先定一个共同挑战，之后可以邀请朋友。</p></div>
+            <div><h3>新建小组</h3><p>生成一个 6 位数字小组码，发给朋友。</p></div>
           </div>
-          <label class="group-field"><span>小组名称</span><input class="input" name="groupName" maxlength="32" value="${esc(f.groupName || '我们的小组')}" required></label>
-          <label class="group-field"><span>共同挑战</span><input class="input" name="challengeTitle" maxlength="48" value="${esc(f.challengeTitle || '一起坚持 14 天')}" required></label>
-          <div class="group-field-row">
-            <label class="group-field"><span>挑战周期</span><select class="select" name="duration">
-              ${[7, 14, 21, 30].map(d => `<option value="${d}" ${Number(f.duration || 14) === d ? 'selected' : ''}>${d} 天</option>`).join('')}
-            </select></label>
-            <label class="group-field"><span>你的昵称</span><input class="input" name="nickname" maxlength="24" value="${esc(f.nickname || nickname)}" required></label>
-          </div>
-          <button type="submit" class="btn btn--primary btn--block" ${state.busy ? 'disabled' : ''}>创建并开始 ${icon('arrow', 14)}</button>
-        </form>` : `
-        ${state.formError ? `<div class="group-error-inline">${esc(state.formError)}</div>` : ''}
-        <form class="soft-card group-setup-card" data-group-form="join">
-          <div class="group-card-heading">
-            <span class="group-icon-chip">${icon('link', 16)}</span>
-            <div><h3>输入邀请码</h3><p>向组长要 6 位邀请码，或者打开邀请链接。</p></div>
-          </div>
-          <label class="group-field"><span>6 位邀请码</span><input class="input group-code-input" name="code" maxlength="6" value="${esc(f.code || state.inviteCode || '')}" placeholder="例如 A1B2C3" autocapitalize="characters" required></label>
-          <label class="group-field"><span>你的昵称</span><input class="input" name="nickname" maxlength="24" value="${esc(f.nickname || nickname)}" required></label>
-          <button type="submit" class="btn btn--primary btn--block" ${state.busy ? 'disabled' : ''}>加入小组 ${icon('arrow', 14)}</button>
-        </form>`}
+          <button type="button" class="btn btn--primary btn--block" data-group-action="create-group" ${state.busy ? 'disabled' : ''}>新建小组并生成码 ${icon('arrow', 14)}</button>
+        </div>
+        <div class="group-or"><span>或</span></div>
+        <label class="group-field"><span>输入 6 位小组码</span><input class="input group-code-input" name="code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" value="${esc(code)}" placeholder="例如 428 731" autocomplete="one-time-code" required></label>
+        <button type="submit" class="btn btn--primary btn--block" ${state.busy ? 'disabled' : ''}>加入小组 ${icon('arrow', 14)}</button>
+        <div class="group-recovery-link"><button type="button" data-group-action="recover">${icon('mail', 12)} 换手机了？用邮箱 + 小组码找回</button></div>
+      </form>
       <div class="group-signin-foot">
-        <button type="button" class="group-text-btn" data-group-action="signout">${icon('logout', 12)} 退出登录</button>
-        <span>${esc(state.session?.user?.email || '')}</span>
+        <span>${icon('eye', 12)} 只共享打卡状态，不共享日记、照片和计划。</span>
+      </div>`;
+  }
+
+  function renderBindCard() {
+    if (!state.session || state.session.user.email) return '';
+    return `
+      <div class="group-bind-card">
+        <span class="group-icon-chip">${icon('mail', 15)}</span>
+        <div><b>换手机也能找回</b><p>绑定邮箱，用邮箱 + 小组码登录。</p></div>
+        <button type="button" class="group-nudge" data-group-action="bind-email">绑定</button>
       </div>`;
   }
 
@@ -403,6 +397,7 @@
         </div>
         <h2 class="group-hero__name">${esc(state.group.name)}</h2>
         <p class="group-hero__sub">${state.members.length} 位成员 · 今天 ${todayChecked}/${state.members.length} 人已打卡</p>
+        <div class="group-hero__code"><span>小组码</span><b>${esc(state.group.invite_code)}</b><button type="button" data-group-action="invite">分享</button></div>
         <div class="group-hero__progress">
           <strong>${todayChecked}<small>/${state.members.length}</small></strong>
           <span>今日完成</span>
@@ -412,6 +407,8 @@
         </div>
         <div class="group-hero__streak">${icon('flame', 13)} 全员连续 ${groupStreak()} 天</div>
       </section>
+
+      ${renderBindCard()}
 
       <section class="group-challenge-card${mine ? ' is-done' : ''}">
         <div class="group-challenge-card__head">
@@ -447,7 +444,9 @@
       </div>
 
       <div class="group-footer-actions">
-        <button type="button" class="group-text-btn" data-group-action="signout">${icon('logout', 12)} 退出登录</button>
+        ${state.session.user.email
+          ? `<button type="button" class="group-text-btn" data-group-action="signout">${icon('logout', 12)} 退出登录</button>`
+          : `<span class="group-text-btn">匿名登录 · 绑定邮箱后可找回</span>`}
         <button type="button" class="group-text-btn group-text-btn--danger" data-group-action="leave">退出小组</button>
       </div>
       <p class="footer-note">小组数据会实时同步给成员。<br>今天不想打卡也没关系，明天再来。</p>
@@ -518,30 +517,85 @@
     }
   }
 
-  async function createGroup(form) {
+  async function ensureSession() {
+    if (!client) return false;
+    if (state.session) return true;
+    try {
+      const { data, error } = await client.auth.signInAnonymously();
+      if (error) throw error;
+      state.session = data.session;
+      lastAuthUser = data.session?.user?.id || null;
+      state.authError = '';
+      return Boolean(data.session);
+    } catch (error) {
+      state.authError = error.message || '匿名登录失败';
+      return false;
+    }
+  }
+
+  function entryNickname() {
+    const input = document.getElementById('groupNickname');
+    return (input?.value || state.form.nickname || state.profile?.display_name || emailPrefix(state.session?.user?.email) || '小满同学').trim().slice(0, 24);
+  }
+
+  function watchMembership() {
+    let stopped = false;
+    let tries = 0;
+    const tick = async () => {
+      if (stopped || !state.session) return;
+      tries += 1;
+      try {
+        const { data } = await client.from('group_members')
+          .select('group_id')
+          .eq('user_id', state.session.user.id)
+          .maybeSingle();
+        if (data) {
+          stopped = true;
+          state.busy = false;
+          location.hash = 'group';
+          location.reload();
+          return;
+        }
+      } catch (_) { /* retry */ }
+      if (tries >= 20) {
+        stopped = true;
+        clearInterval(timer);
+        state.busy = false;
+        state.formError = '网络有点慢。如果小组已经建好，刷新一下就能看到。';
+        render();
+      }
+    };
+    const timer = setInterval(tick, 1500);
+    tick();
+    return () => { stopped = true; clearInterval(timer); };
+  }
+
+  async function createGroup() {
     if (!client) return;
+    if (!(await ensureSession())) { render(); return; }
+    const nickname = entryNickname();
+    if (!nickname) { state.formError = '先写一个昵称吧。'; render(); return; }
     state.busy = true;
     state.formError = '';
-    state.form = {
-      groupName: form.get('groupName'),
-      challengeTitle: form.get('challengeTitle'),
-      duration: form.get('duration'),
-      nickname: form.get('nickname')
-    };
+    state.form = { nickname };
     render();
+    const stopWatch = watchMembership();
     try {
       const { error } = await client.rpc('create_group', {
-        p_name: form.get('groupName'),
-        p_display_name: form.get('nickname'),
-        p_challenge_title: form.get('challengeTitle'),
-        p_duration: Number(form.get('duration') || 14)
+        p_name: `${nickname}的小组`,
+        p_display_name: nickname,
+        p_challenge_title: '一起坚持 14 天',
+        p_duration: 14
       });
       if (error) throw error;
+      stopWatch();
       state.inviteCode = '';
       try { localStorage.removeItem('xiaoman.group.invite'); } catch (_) { /* noop */ }
       state.busy = false;
-      await loadData();
+      location.hash = 'group';
+      location.reload();
     } catch (error) {
+      stopWatch();
       state.formError = friendlyError(error.message);
       state.busy = false;
       render();
@@ -550,24 +604,95 @@
 
   async function joinGroup(form) {
     if (!client) return;
+    if (!(await ensureSession())) { render(); return; }
+    const nickname = (form.get('nickname') || '').trim().slice(0, 24);
+    const code = (form.get('code') || '').replace(/\D/g, '').slice(0, 6);
+    state.form = { code, nickname };
+    if (!nickname) { state.formError = '先写一个昵称吧。'; render(); return; }
+    if (!/^\d{6}$/.test(code)) { state.formError = '小组码是 6 位数字。'; render(); return; }
     state.busy = true;
     state.formError = '';
-    state.form = { code: form.get('code'), nickname: form.get('nickname') };
     render();
+    const stopWatch = watchMembership();
     try {
       const { error } = await client.rpc('join_group', {
-        p_code: form.get('code'),
-        p_display_name: form.get('nickname')
+        p_code: code,
+        p_display_name: nickname
       });
       if (error) throw error;
+      stopWatch();
       state.inviteCode = '';
       try { localStorage.removeItem('xiaoman.group.invite'); } catch (_) { /* noop */ }
       state.busy = false;
-      await loadData();
+      location.hash = 'group';
+      location.reload();
     } catch (error) {
+      stopWatch();
       state.formError = friendlyError(error.message);
       state.busy = false;
       render();
+    }
+  }
+
+  async function recoverPending() {
+    if (!state.session?.user?.email) return;
+    let code = '';
+    try { code = localStorage.getItem('xiaoman.group.recover') || ''; } catch (_) { code = ''; }
+    code = code.replace(/\D/g, '').slice(0, 6);
+    if (!/^\d{6}$/.test(code)) return;
+    try {
+      const { error } = await client.rpc('join_group', {
+        p_code: code,
+        p_display_name: emailPrefix(state.session.user.email)
+      });
+      if (error && !String(error.message).includes('ALREADY_IN_GROUP')) {
+        state.authMessage = friendlyError(error.message);
+      }
+    } catch (_) { /* noop */ }
+    try { localStorage.removeItem('xiaoman.group.recover'); } catch (_) { /* noop */ }
+  }
+
+  async function sendRecovery(form) {
+    if (!client) return;
+    const email = (form.get('email') || '').trim();
+    const code = (form.get('code') || '').replace(/\D/g, '').slice(0, 6);
+    if (!/^\d{6}$/.test(code)) { toast('先输入要找回的 6 位小组码。'); return; }
+    state.busy = true;
+    try {
+      try { localStorage.setItem('xiaoman.group.recover', code); } catch (_) { /* noop */ }
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: location.origin + location.pathname
+        }
+      });
+      if (error) throw error;
+      closeModal();
+      toast('登录链接已发送。点开邮件后会自动回到小组。');
+    } catch (error) {
+      toast(friendlyError(error.message));
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function sendBindEmail(form) {
+    if (!client) return;
+    const email = (form.get('email') || '').trim();
+    state.busy = true;
+    try {
+      const { error } = await client.auth.updateUser(
+        { email },
+        { emailRedirectTo: location.origin + location.pathname }
+      );
+      if (error) throw error;
+      closeModal();
+      toast('确认邮件已发送，点开确认后就能用邮箱找回。');
+    } catch (error) {
+      toast(friendlyError(error.message));
+    } finally {
+      state.busy = false;
     }
   }
 
@@ -650,6 +775,8 @@
     state.checkins = [];
     state.nudges = [];
     state.authMessage = '';
+    state.authError = '';
+    await ensureSession();
     render();
     toast('已退出登录。');
   }
@@ -691,7 +818,7 @@
         <button type="button" class="icon-btn" data-group-action="close-modal" aria-label="关闭">×</button>
       </div>
       <div class="group-invite-code">${esc(state.group.invite_code)}</div>
-      <p class="group-modal__sub">把这个 6 位邀请码发给朋友，或者直接分享链接。对方登录后就能加入。</p>
+      <p class="group-modal__sub">把这个 6 位数字码发给朋友，或者直接分享链接。对方打开小组页输入就能加入。</p>
       <div class="group-invite-link">${esc(url)}</div>
       <button type="button" class="btn btn--primary btn--block" data-group-action="copy-invite">${icon('copy', 14)} 复制邀请链接</button>
       <button type="button" class="btn btn--ghost btn--block" data-group-action="close-modal" style="margin-top:8px">先不邀请</button>`);
@@ -708,6 +835,37 @@
       <button type="button" class="btn btn--ghost btn--block" data-group-action="close-modal" style="margin-top:8px">留下</button>`);
   }
 
+  function recoverModal() {
+    openModal(`
+      <div class="group-modal__head">
+        <p class="eyebrow">RECOVER · 找回</p>
+        <h3>用邮箱 + 小组码找回。</h3>
+        <button type="button" class="icon-btn" data-group-action="close-modal" aria-label="关闭">×</button>
+      </div>
+      <p class="group-modal__sub">换手机或清了浏览器后，用绑定过小组的邮箱收一条登录链接。登录后会自动回到这个小组。</p>
+      <form data-group-form="recover" class="group-modal-form">
+        <label class="group-field"><span>邮箱</span><input class="input" type="email" name="email" placeholder="you@example.com" autocomplete="email" required></label>
+        <label class="group-field"><span>6 位小组码</span><input class="input group-code-input" name="code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" value="${esc(state.inviteCode)}" placeholder="例如 428 731" required></label>
+        <button type="submit" class="btn btn--primary btn--block" ${state.busy ? 'disabled' : ''}>发送登录链接 ${icon('arrow', 14)}</button>
+      </form>
+      <p class="group-fineprint">如果这个邮箱还没有绑定过小组，登录后会以新成员身份加入。</p>`);
+  }
+
+  function bindEmailModal() {
+    openModal(`
+      <div class="group-modal__head">
+        <p class="eyebrow">BIND · 绑定邮箱</p>
+        <h3>换手机也不怕。</h3>
+        <button type="button" class="icon-btn" data-group-action="close-modal" aria-label="关闭">×</button>
+      </div>
+      <p class="group-modal__sub">绑定后，在新手机用邮箱 + 6 位小组码登录，就能回到这个小组。</p>
+      <form data-group-form="bind-email" class="group-modal-form">
+        <label class="group-field"><span>邮箱</span><input class="input" type="email" name="email" placeholder="you@example.com" autocomplete="email" required></label>
+        <button type="submit" class="btn btn--primary btn--block" ${state.busy ? 'disabled' : ''}>发送确认邮件 ${icon('mail', 14)}</button>
+      </form>
+      <p class="group-fineprint">确认邮件只用于账号找回，不会展示给组员。</p>`);
+  }
+
   /* ---------- Events ---------- */
   document.addEventListener('submit', event => {
     const form = event.target.closest('[data-group-form]');
@@ -718,10 +876,12 @@
     if (type === 'magic-link') {
       const email = data.get('email');
       if (email) sendMagicLink(email);
-    } else if (type === 'create') {
-      createGroup(data);
     } else if (type === 'join') {
       joinGroup(data);
+    } else if (type === 'recover') {
+      sendRecovery(data);
+    } else if (type === 'bind-email') {
+      sendBindEmail(data);
     }
   });
 
@@ -733,10 +893,12 @@
     const target = event.target.closest('[data-group-action]');
     if (!target) return;
     const action = target.dataset.groupAction;
-    if (action === 'mode') {
-      state.mode = target.dataset.mode;
-      state.formError = '';
-      render();
+    if (action === 'create-group') {
+      createGroup();
+    } else if (action === 'recover') {
+      recoverModal();
+    } else if (action === 'bind-email') {
+      bindEmailModal();
     } else if (action === 'retry') {
       loadData();
     } else if (action === 'signout') {
@@ -772,11 +934,23 @@
       return;
     }
     try {
-      const { data } = await client.auth.getSession();
+      let { data } = await client.auth.getSession();
       state.session = data.session;
       lastAuthUser = data.session?.user?.id || null;
-      if (state.session) await loadData();
-      else {
+      if (!state.session && AUTH_RETURN) {
+        await new Promise(resolve => setTimeout(resolve, 850));
+        const retry = await client.auth.getSession();
+        state.session = retry.data.session;
+        lastAuthUser = retry.data.session?.user?.id || null;
+      }
+      if (!state.session && !AUTH_RETURN) {
+        await ensureSession();
+      }
+      if (state.session) {
+        state.authError = '';
+        await recoverPending();
+        await loadData();
+      } else {
         state.initialized = true;
         state.loading = false;
         render();
@@ -797,15 +971,19 @@
         if (session && (!oldUser || event === 'SIGNED_IN')) {
           state.loading = true;
           state.authMessage = '';
+          state.authError = '';
           render();
-          loadData();
+          recoverPending().then(() => loadData());
           if (AUTH_RETURN && location.hash !== '#group') {
             setTimeout(() => { location.hash = 'group'; }, 150);
           }
+        } else if (session && event === 'USER_UPDATED') {
+          loadData();
         } else if (!session && oldUser) {
           state.profile = null;
           state.group = null;
           state.loading = false;
+          state.authError = '登录状态已退出，请重新登录。';
           render();
         }
       });

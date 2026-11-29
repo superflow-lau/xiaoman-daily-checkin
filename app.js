@@ -1373,7 +1373,7 @@
             <button type="button" class="btn btn--primary" data-action="start-plan">就用这份计划 ${icon('arrowRight', 15)}</button>
             <button type="button" class="btn btn--ghost" data-action="edit-plan">先调整</button>
           </div>
-          <p class="cta-dock__note">确认后从今天开始，共 ${p.duration} 天 · 之后可继续添加其他计划</p>
+          <p class="cta-dock__note">确认后从今天开始，共 ${p.duration} 天 · 之后可继续添加其他计划<br><a href="#group" class="onboarding-group-link">先去看看小组 →</a></p>
         </div>
       </section>`;
   }
@@ -1414,7 +1414,7 @@
   }
 
   function render(options = {}) {
-    if (isDraft()) {
+    if (isDraft() && state.ui.screen !== 'group') {
       appMain.innerHTML = renderOnboarding();
     } else {
       const screen = state.ui.screen;
@@ -1425,7 +1425,7 @@
       else appMain.innerHTML = renderToday();
     }
     renderTabbar();
-    if (!isDraft() && state.ui.screen === 'group') {
+    if (state.ui.screen === 'group') {
       const mount = document.getElementById('groupApp');
       if (mount && window.XiaomanGroup) window.XiaomanGroup.mount(mount);
     }
@@ -1443,8 +1443,18 @@
   }
 
   function handleHashChange() {
-    if (isDraft()) return;
-    state.ui.screen = screenFromHash();
+    const next = screenFromHash();
+    if (isDraft()) {
+      if (next === 'group') {
+        state.ui.screen = 'group';
+        render({ scrollTop: true });
+      } else if (state.ui.screen === 'group') {
+        state.ui.screen = 'today';
+        render({ scrollTop: true });
+      }
+      return;
+    }
+    state.ui.screen = next;
     render({ scrollTop: true });
   }
 
@@ -2431,11 +2441,8 @@
       || state.plans[0];
     state.ui.planFocusId = focused.id;
     state.ui.calPlanFilter = 'all';
-    if (existing) {
-      state.ui.screen = isDraft() ? 'today' : screenFromHash();
-    } else {
-      state.ui.screen = 'today';
-    }
+    state.ui.screen = screenFromHash();
+    if (isDraft() && state.ui.screen !== 'group') state.ui.screen = 'today';
     if (!isDraft()) {
       try {
         if (location.hash !== `#${state.ui.screen}`) history.replaceState(null, '', `#${state.ui.screen}`);

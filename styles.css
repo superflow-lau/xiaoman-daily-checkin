@@ -2456,6 +2456,10 @@ h1, h2, h3, p { margin-top: 0; }
 .group-invite-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border: 1px solid rgba(248, 242, 228, .22); border-radius: 999px; color: #f2d9a6; font-size: 8.5px; }
 .group-hero__name { position: relative; z-index: 1; margin: 13px 0 5px; font-family: var(--serif); font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
 .group-hero__sub { position: relative; z-index: 1; margin: 0; color: rgba(248, 242, 228, .6); font-size: 9.5px; }
+.group-hero__code { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 5px 9px; border: 1px solid rgba(248,242,228,.17); border-radius: 8px; background: rgba(248,242,228,.07); }
+.group-hero__code span { color: rgba(248,242,228,.48); font-size: 8px; }
+.group-hero__code b { color: #f2d9a6; font-size: 13px; letter-spacing: .16em; }
+.group-hero__code button { margin-left: 3px; color: rgba(248,242,228,.55); font-size: 8px; text-decoration: underline; text-underline-offset: 2px; }
 .group-hero__progress { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 8px; margin-top: 17px; }
 .group-hero__progress strong { font-family: var(--serif); font-size: 44px; font-weight: 500; line-height: .9; letter-spacing: -.06em; }
 .group-hero__progress strong small { font-size: 16px; color: rgba(248, 242, 228, .4); }
@@ -2558,6 +2562,43 @@ h1, h2, h3, p { margin-top: 0; }
   .group-member__avatar { width: 33px; height: 33px; }
   .group-welcome h2 { font-size: 24px; }
 }
+
+
+/* code-first group entry */
+.group-code-card { gap: 11px; padding: 16px; }
+.group-code-card .group-field > span { font-size: 9px; }
+.group-create-block {
+  display: grid;
+  gap: 10px;
+  padding: 13px;
+  border: 1px dashed rgba(40, 83, 69, .22);
+  border-radius: 14px;
+  background: rgba(232, 239, 228, .35);
+}
+.group-create-block .group-card-heading { margin: 0; }
+.group-create-block .btn { min-height: 40px; }
+.group-or { display: flex; align-items: center; gap: 9px; color: #a6a99d; font-size: 8.5px; }
+.group-or::before, .group-or::after { content: ""; height: 1px; flex: 1; background: var(--line-soft); }
+.group-recovery-link { padding-top: 2px; text-align: center; }
+.group-recovery-link button { display: inline-flex; align-items: center; gap: 4px; color: var(--forest); font-size: 8.5px; text-decoration: underline; text-underline-offset: 3px; }
+.group-bind-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 11px;
+  padding: 10px 11px;
+  border: 1px solid rgba(213, 163, 68, .22);
+  border-radius: 13px;
+  background: rgba(244, 232, 206, .45);
+}
+.group-bind-card .group-icon-chip { width: 30px; height: 30px; color: #986d25; background: rgba(255, 250, 238, .65); }
+.group-bind-card div { min-width: 0; flex: 1; }
+.group-bind-card b { display: block; color: var(--ink); font-size: 9.5px; font-weight: 650; }
+.group-bind-card p { margin: 2px 0 0; color: var(--muted); font-size: 8px; }
+.group-modal-form { display: grid; gap: 10px; margin-top: 4px; }
+.group-modal-form .btn { margin-top: 3px; }
+
+.onboarding-group-link { display: inline-block; margin-top: 3px; color: var(--forest); font-size: 8.5px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Utilities / responsive ---------- */
 .sr-only {

@@ -16,7 +16,7 @@ create table if not exists public.profiles (
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 1 and 32),
-  invite_code text not null unique check (invite_code ~ '^[A-Z0-9]{6}$'),
+  invite_code text not null unique check (invite_code ~ '^[0-9]{6}$'),
   owner_id uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -132,7 +132,7 @@ begin
 
   loop
     attempts := attempts + 1;
-    code := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
+    code := lpad((floor(random() * 1000000))::int::text, 6, '0');
     begin
       insert into public.groups (name, invite_code, owner_id)
       values (left(p_name, 32), code, uid)
@@ -173,7 +173,7 @@ begin
   end if;
   if char_length(btrim(p_display_name)) < 1 then raise exception 'INVALID_INPUT'; end if;
 
-  select id into gid from public.groups where invite_code = upper(btrim(p_code));
+  select id into gid from public.groups where invite_code = btrim(p_code);
   if gid is null then raise exception 'INVALID_INVITE_CODE'; end if;
 
   insert into public.profiles (id, display_name)
